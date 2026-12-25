@@ -26,7 +26,7 @@ struct RueberView: View {
             }
             .background(Farbe.papier)
             .foregroundStyle(Farbe.tinte)
-            .safeAreaInset(edge: .bottom, spacing: 0) { fuss }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if lauf.schritt != .ziel { fuss } }
             .toolbar {
                 if lauf.schritt == .ziel {
                     ToolbarItem(placement: .topBarLeading) { Button("Abbrechen") { schliessen() } }
@@ -54,7 +54,7 @@ struct RueberView: View {
 
     @ViewBuilder private var ziel: some View {
         ueberschrift("Wohin damit?", "\(anzahl(lauf.stuecke.filter { lauf.stand[$0.id] != .drueben }.count)), \((lauf.bytes - lauf.drueben.reduce(0) { $0 + $1.bytes }).alsGroesse)")
-        wahl("externaldrive.fill", "Auf den USB-Stick", "Stick anstecken und danach links oben bei „Speicherorte“ auswählen.") {
+        wahl("externaldrive.fill", "Auf den USB-Stick", "Stick anstecken, dann im nächsten Fenster auf „Durchsuchen“, den Stick antippen und „Öffnen“.") {
             #if DEBUG
             if let pfad = UserDefaults.standard.string(forKey: "ziel") { return lauf.aufStick(URL(filePath: pfad)) }
             #endif
@@ -213,7 +213,7 @@ struct Fahrt: View {
             let strecke = g.size.width - 56 - 64 - 64
             ZStack(alignment: .bottomLeading) {
                 Capsule().fill(Farbe.linie).frame(height: 4)
-                Capsule().fill(Farbe.kante).frame(width: 64 + max(0, strecke + 56) * anteil, height: 4)
+                Capsule().fill(Farbe.kante).frame(width: anteil >= 1 ? g.size.width : 64 + max(0, strecke + 56) * anteil, height: 4)
                 Image(systemName: "iphone").font(.system(size: 44)).frame(width: 56).padding(.bottom, 10)
                 Kartonflaeche(band: Farbe.band(.video)).frame(width: 56, height: 42).padding(.bottom, 8).offset(x: 64 + strecke * anteil)
                 Image(systemName: ziel).font(.system(size: 40)).frame(width: 64).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .trailing)
@@ -251,7 +251,7 @@ struct Standliste: View {
     @ViewBuilder private func zeichen(_ stand: Lauf.Stand) -> some View {
         switch stand {
         case .wartet: Image(systemName: "square.dashed").foregroundStyle(Farbe.leise).accessibilityLabel("Wartet")
-        case .laeuft: ProgressView().controlSize(.small).accessibilityLabel("Wird übertragen")
+        case .laeuft: ProgressView().controlSize(.small).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }.accessibilityLabel("Wird übertragen")
         case .geladen: Image(systemName: "arrow.down.square").accessibilityLabel("Geladen")
         case .drueben: Image(systemName: "checkmark.square.fill").foregroundStyle(Farbe.gut).accessibilityLabel("Drüben und geprüft")
         case .fehler: Image(systemName: "exclamationmark.square.fill").foregroundStyle(Farbe.warnung).accessibilityLabel("Fehler")

@@ -59,7 +59,7 @@ struct ListenView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if seite == .auswahl {
-                    Text("Tipp auf alles, was doch am iPhone bleiben soll.").foregroundStyle(Farbe.leise)
+                    Text(lager.zuWenig ? "Mehr kommt hier nicht zusammen. Zeig Umzug auf der Startseite noch Ordner oder räum bei den Apps auf." : "Tipp auf alles, was doch am iPhone bleiben soll.").foregroundStyle(Farbe.leise)
                 } else {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
@@ -151,7 +151,7 @@ struct Bildchen: View {
                 Image(systemName: stueck.art.symbol).font(.title3).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if stueck.dauer > 0 {
-                Text(stueck.dauer.alsLaenge).font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+                Text(stueck.dauer.alsLaenge).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
                     .padding(.horizontal, 4).padding(.vertical, 1).background(.black.opacity(0.65), in: .rect(cornerRadius: 3)).padding(3)
             }
         }

@@ -104,7 +104,7 @@ final class BedienungTests: XCTestCase {
         foto("14-geschafft")
         mac("ordner-leer")
         tipp("Fertig")
-        sleep(1)
+        sleep(2)
         foto("15-start-danach")
         XCTAssertFalse(app.staticTexts["Die größten Brocken"].exists, "Es ist noch etwas da")
         tipp("Verlauf")
@@ -209,6 +209,31 @@ final class BedienungTests: XCTestCase {
         tipp("Fertig")
     }
 
+    /// Ein sehr großes Video, einmal auf den Stick und einmal übers Kabel. Der Mac misst dabei den Arbeitsspeicher.
+    func test9Riesig() {
+        start(["-ziel", "/Volumes/STICK", "-langsam", "15"])
+        waehle("Riesig.mov")
+        tipp("Rüberspielen")
+        tipp("Auf den USB-Stick")
+        siehtText("Alles drüben", warten: 240)
+        mac("riesig-stick")
+        tipp("Am iPhone behalten")
+        app.terminate()
+        start()
+        waehle("Riesig.mov")
+        tipp("Rüberspielen")
+        tipp("Auf den Computer")
+        siehtText("Jetzt am Computer")
+        mac("riesig-kabel", warten: 180)
+        siehtText("Alles drüben", warten: 20)
+        // Kopien sind da, also auf der Startseite nachträglich löschen.
+        tipp("Am iPhone behalten")
+        tipp("Vom iPhone löschen")
+        imSystemLoeschen()
+        siehtText("Gelöscht. Fotos und Videos", warten: 20)
+        foto("50-spaeter-geloescht")
+    }
+
     func test8Auswahlfenster() {
         start(["-demo", "1"])
         waehle("IMG_4127.MOV")
@@ -216,5 +241,7 @@ final class BedienungTests: XCTestCase {
         tipp("Auf den USB-Stick")
         sleep(4)
         foto("40-dateien-fenster")
+        let suchen = app.buttons.matching(NSPredicate(format: "label == 'Durchsuchen'")).firstMatch
+        if suchen.exists { suchen.tap(); sleep(2); foto("41-durchsuchen"); suchen.tap(); sleep(2); foto("42-durchsuchen") }
     }
 }

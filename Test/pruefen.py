@@ -43,7 +43,7 @@ ordner_fuellen(); projekt = summe(U + "/ordner/Unterordner/Projektdatei.mov")
 def stick(name, groesse, art):
     r = sh("hdiutil", "create", "-ov", "-type", "SPARSE", "-size", groesse, "-fs", art, "-volname", name, f"{U}/{name}")
     r2 = sh("hdiutil", "attach", f"{U}/{name}.sparseimage"); print("Stick", name, art, "ok" if os.path.isdir("/Volumes/" + name) else r.stderr + r2.stderr)
-stick("STICK", "900m", "ExFAT"); stick("MINI", "40m", "ExFAT"); stick("ALTSTICK", "20g", "MS-DOS FAT32")
+stick("STICK", "5g", "ExFAT"); stick("MINI", "40m", "ExFAT"); stick("ALTSTICK", "20g", "MS-DOS FAT32")
 
 def pruefe(ort, mindestens):
     """Alles, was dort liegt, muss bitgenau einem Original entsprechen, und keine halben Dateien."""
@@ -54,6 +54,19 @@ def pruefe(ort, mindestens):
     print("   ", ort, len(da), "Dateien,", len(s & set(original)), "von", len(original), "Originalen bitgleich")
     if fehlt: return f"nicht bitgleich angekommen: {fehlt}"
     return "ok" if len(da) >= mindestens else f"nur {len(da)} Dateien"
+
+ram = {"max": 0}
+def ram_messen():
+    while True:
+        for z in sh("ps", "-axo", "rss=,comm=").stdout.splitlines():
+            if z.endswith("/Umzug.app/Umzug"): ram["max"] = max(ram["max"], int(z.split()[0]) // 1024)
+        time.sleep(0.4)
+def riesig(ort):
+    da = [p for p in dateien(ort + "/Vom iPhone/Videos") if "Riesig" in p]
+    print("    Arbeitsspeicher der App höchstens", ram["max"], "MB")
+    if not da: return "Riesig.mov fehlt"
+    if summe(da[0]) != gross_summe: return "Riesig.mov ist nicht bitgleich"
+    return "ok" if ram["max"] < 500 else f"zu viel Arbeitsspeicher: {ram['max']} MB"
 
 def stick_leeren(): shutil.rmtree("/Volumes/STICK/Vom iPhone", ignore_errors=True)
 
@@ -92,6 +105,8 @@ auftraege = {
     "keine-reste": lambda _: "halbe Datei liegt herum" if [x for w, _, n in os.walk("/Volumes/STICK/Vom iPhone") for x in n if x.endswith(".umzug")] else "ok",
     "kabel-holen": lambda _: kabel_holen(),
     "browser": browser,
+    "riesig-stick": lambda _: riesig("/Volumes/STICK"),
+    "riesig-kabel": lambda _: (kabel_holen(), riesig(U + "/mac"))[1],
 }
 def wache():
     while True:
@@ -144,6 +159,19 @@ test("test5StickZuKlein")
 test("test6Kabel")
 test("test7Browser")
 test("test8Auswahlfenster")
+
+# Ein gültiges Video, mit 1,5 GB Zufallsdaten in einem „free“-Block aufgeblasen
+def riesig_material():
+    global gross_summe
+    shutil.copy(U + "/quelle/Video1.mov", U + "/Riesig.mov")
+    with open(U + "/Riesig.mov", "ab") as f:
+        n = 1500; f.write((n * (1 << 20) + 8).to_bytes(4, "big") + b"free")
+        for _ in range(n): f.write(os.urandom(1 << 20))
+    gross_summe = summe(U + "/Riesig.mov")
+    r = sim("addmedia", ID, U + "/Riesig.mov"); print("Riesig.mov", r.stderr.strip() or "ok"); time.sleep(5)
+    shutil.rmtree(U + "/mac", ignore_errors=True)
+    ram["max"] = 0; threading.Thread(target=ram_messen, daemon=True).start()
+stick_leeren(); test("test9Riesig", riesig_material)
 
 ab = glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/Umzug*.ips"))
 print("Abstürze:", len(ab))

@@ -18,7 +18,7 @@ struct Ziel {
     /// Schaut vorher nach, was schiefgehen könnte, statt mittendrin zu scheitern.
     static func pruefen(_ url: URL, fuer stuecke: [Stueck]) throws -> Ziel {
         guard !gleichesLaufwerk(url) else {
-            throw UmzugFehler("Dieser Ordner liegt am iPhone selbst, da wird nichts frei. Wähl links oben unter „Speicherorte“ deinen Stick aus.")
+            throw UmzugFehler("Dieser Ordner liegt am iPhone selbst, da wird nichts frei. Tipp unten auf „Durchsuchen“ und such dort deinen Stick aus.")
         }
         var frisch = url
         frisch.removeAllCachedResourceValues()
@@ -34,6 +34,15 @@ struct Ziel {
             throw UmzugFehler("„\(zuGross.name)“ hat \(zuGross.bytes.alsGroesse), dieser Stick nimmt aber höchstens \(Int64(grenze).alsGroesse) pro Datei (FAT32). Formatier ihn am Computer mit ExFAT. Achtung, dabei wird der Stick leer.")
         }
         return Ziel(wurzel: url, name: w?.volumeLocalizedName ?? url.lastPathComponent)
+    }
+
+    /// Entfernt halbe Dateien, die beim Herausziehen des Sticks liegen geblieben sind.
+    func resteEntfernen() {
+        let wo = wurzel.appending(path: "Vom iPhone", directoryHint: .isDirectory)
+        guard let alle = FileManager.default.enumerator(at: wo, includingPropertiesForKeys: nil) else { return }
+        for case let datei as URL in alle where datei.lastPathComponent.hasPrefix(".") && datei.pathExtension == "umzug" {
+            try? FileManager.default.removeItem(at: datei)
+        }
     }
 
     /// Kopiert, liest die Kopie noch einmal vom Stick und vergleicht. Erst dann bekommt die Datei ihren richtigen Namen.

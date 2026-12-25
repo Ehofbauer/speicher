@@ -88,6 +88,7 @@ final class Lauf {
         wachBleiben(true)
         let stopp = stopp
         auftrag = Task {
+            await Task.detached { ziel.resteEntfernen() }.value
             for s in stuecke where stand[s.id] != .drueben {
                 if stopp.istAn { break }
                 stand[s.id] = .laeuft

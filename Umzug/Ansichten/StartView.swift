@@ -46,9 +46,16 @@ struct StartView: View {
         NavigationStack(path: $weg) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    kopf
+                    HStack(alignment: .top) {
+                        kopf
+                        Spacer()
+                        Button { weg.append(.verlauf) } label: {
+                            Image(systemName: "clock.arrow.circlepath").font(.title3).frame(width: 48, height: 48).background(Farbe.karte, in: .rect(cornerRadius: 10))
+                        }
+                        .accessibilityLabel("Verlauf")
+                    }
                     if lager.alle.isEmpty && !lager.sucht && !lager.darfLesen { gesperrt }
-                    Laderaum(hoehe: 330) { weg.append(.art($0)) } info: { infoOffen = true }
+                    Laderaum(hoehe: 340) { weg.append(.art($0)) } info: { infoOffen = true }
                     if !lager.wartend.isEmpty { nochDa }
                     if lager.sucht { fortschritt }
                     if !lager.alle.isEmpty { platzSchaffen; groesste }
@@ -58,17 +65,12 @@ struct StartView: View {
             }
             .background(Farbe.papier)
             .foregroundStyle(Farbe.tinte)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { weg.append(.verlauf) } label: { Label("Verlauf", systemImage: "clock.arrow.circlepath") }
-                }
-            }
-            .toolbarBackground(Farbe.papier, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Seite.self) { ListenView(seite: $0, rueber: starten) }
             .safeAreaInset(edge: .bottom, spacing: 0) { Auswahlleiste { weg.append(.auswahl) } rueber: { starten() } }
             .refreshable { lager.suchen(); try? await Task.sleep(for: .seconds(0.6)) }
         }
-        .fullScreenCover(item: $blatt) { RueberView(lauf: $0.lauf).environment(lager) }
+        .fullScreenCover(item: $blatt, onDismiss: { if lager.auswahl.isEmpty { weg = [] } }) { RueberView(lauf: $0.lauf).environment(lager) }
         .sheet(isPresented: $infoOffen) { AppsInfoView() }
         .sheet(item: $vorschau) { VorschauView(stueck: $0) }
         .fileImporter(isPresented: $ordnerOffen, allowedContentTypes: [.folder]) { ergebnis in
@@ -89,7 +91,6 @@ struct StartView: View {
             Text("\(lager.frei.alsGroesse) frei").font(.aufdruck(.largeTitle)).accessibilityAddTraits(.isHeader)
             Text("von \(lager.gesamt.alsGroesse) am iPhone").foregroundStyle(Farbe.leise)
         }
-        .padding(.top, -8)
     }
 
     private var gesperrt: some View {
@@ -233,7 +234,8 @@ struct Auswahlleiste: View {
             .foregroundStyle(Farbe.tinte)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(alignment: .top) { Farbe.karte.ignoresSafeArea(); Farbe.linie.frame(height: 1) }
+            .background { Farbe.karte.ignoresSafeArea() }
+            .overlay(alignment: .top) { Farbe.linie.frame(height: 1) }
             .transition(.move(edge: .bottom))
         }
     }
@@ -289,7 +291,7 @@ struct AppsInfoView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("iOS lässt keine App in andere Apps hineinschauen. Diesen Teil kann Umzug also nur anzeigen, aufräumen musst du ihn selbst.")
+                    Text("iOS lässt keine App in andere Apps hineinschauen. Diesen Teil kann Umzug also nur anzeigen, aufräumen musst du ihn selbst.").fixedSize(horizontal: false, vertical: true)
                     Text("So findest du die Platzfresser").font(.aufdruck(.title2)).accessibilityAddTraits(.isHeader)
                     schritt("Einstellungen, Allgemein, iPhone-Speicher", "Dort stehen alle Apps nach Größe. „App auslagern“ macht Platz und behält deine Daten.")
                     schritt("WhatsApp", "Einstellungen, Speicher und Daten, Speicher verwalten. Dort liegen oft viele GB an alten Videos.")
@@ -310,7 +312,7 @@ struct AppsInfoView: View {
     private func schritt(_ titel: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(titel).font(.headline)
-            Text(text).foregroundStyle(Farbe.leise)
+            Text(text).foregroundStyle(Farbe.leise).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

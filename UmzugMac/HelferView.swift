@@ -120,6 +120,7 @@ private struct Fahrt: View {
             let strecke = g.size.width - 50 - 80 - 60
             ZStack(alignment: .bottomLeading) {
                 Capsule().fill(F.linie).frame(height: 4)
+                if let anteil, anteil > 0 { Capsule().fill(F.kante).frame(width: anteil >= 1 ? g.size.width : 56 + (strecke + 56) * anteil, height: 4) }
                 Image(systemName: "iphone").font(.system(size: 46)).frame(width: 50).opacity(anteil == nil ? 0.35 : 1).padding(.bottom, 10)
                 if let anteil {
                     ZStack(alignment: .topLeading) {

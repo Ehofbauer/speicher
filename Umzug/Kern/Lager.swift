@@ -17,7 +17,9 @@ final class Lager {
     private(set) var nurCloud = 0
     private(set) var ordner: [Ordner] = Ordnerlager.laden()
     private(set) var verlauf: [Eintrag] = Verlaufsdatei.laden()
-    var auswahl: Set<String> = []
+    var auswahl: Set<String> = [] { didSet { if auswahl.isEmpty { zuWenig = false } } }
+    /// Der Vorschlag hat den Wunsch nicht erreicht.
+    private(set) var zuWenig = false
 
     @ObservationIgnored private var medien: [Stueck] = []
     @ObservationIgnored private var dateien: [Stueck] = []
@@ -112,6 +114,7 @@ final class Lager {
             summe += s.bytes
         }
         auswahl = neu
+        zuWenig = summe < wunsch
     }
 
     func umschalten(_ s: Stueck) {

@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// Der Speicher als Laderaum: unten fest verbaut Apps und iOS, darauf die Kartons, oben die freie Luft.
-/// Alle Höhen sind echt verhältnismäßig, nur sehr kleine Kartons bekommen eine Mindesthöhe zum Antippen.
+/// Die Kartons sind untereinander verhältnismäßig groß. Apps und iOS bleiben klein, weil man dort nichts tun kann.
 struct Laderaum: View {
     @Environment(Lager.self) private var lager
     let hoehe: CGFloat
     let oeffnen: (Art) -> Void
     let info: () -> Void
     @ScaledMetric(relativeTo: .body) private var mindest = 50.0
+    @Environment(\.dynamicTypeSize) private var schrift
 
     private struct Reihe: Identifiable {
         let arten: [Art]
@@ -67,22 +68,26 @@ struct Laderaum: View {
         let da = Art.allCases.filter { (lager.summen[$0] ?? 0) > 0 }.sorted { lager.summen[$0]! < lager.summen[$1]! }
         // Kleine Kartons oben zu zweit nebeneinander, der größte unten allein.
         var gruppen: [[Art]] = []
-        var rest = da
-        if rest.count % 2 == 0, rest.count > 1 { gruppen = []; let gross = rest.removeLast(); let zweiter = rest.removeLast(); gruppen = [[zweiter], [gross]] }
+        // Bei sehr großer Schrift bekommt jeder Karton eine eigene Zeile.
+        var rest = schrift.isAccessibilitySize ? [] : da
+        if schrift.isAccessibilitySize { gruppen = da.map { [$0] } }
+        else if rest.count % 2 == 0, rest.count > 1 { let gross = rest.removeLast(); let zweiter = rest.removeLast(); gruppen = [[zweiter], [gross]] }
         else if let gross = rest.popLast() { gruppen = [[gross]] }
         while rest.count > 1 { gruppen.insert([rest.removeLast(), rest.removeLast()], at: 0) }
         if let letzter = rest.popLast() { gruppen.insert([letzter], at: 0) }
 
-        let gesamt = Double(max(1, lager.gesamt))
-        let nutzbar = Double(hoehe) - Double(gruppen.count + 1) * 3
-        var hoehen = gruppen.map { g in max(mindest, nutzbar * g.reduce(0.0) { $0 + Double(lager.summen[$1] ?? 0) } / gesamt) }
-        var boden = max(44, nutzbar * Double(fest) / gesamt)
-        var luft = max(6, nutzbar * Double(lager.frei) / gesamt)
-        // Was die Mindesthöhen zu viel brauchen, geben die großen Flächen wieder her.
-        var zuViel = hoehen.reduce(0, +) + boden + luft - nutzbar
-        if zuViel > 0 { let ab = min(zuViel, max(0, boden - 44)); boden -= ab; zuViel -= ab }
-        if zuViel > 0 { let ab = min(zuViel, max(0, luft - 6)); luft -= ab; zuViel -= ab }
-        if zuViel > 0, let i = hoehen.indices.max(by: { hoehen[$0] < hoehen[$1] }) { hoehen[i] = max(mindest, hoehen[i] - zuViel) }
+        let boden = max(48, mindest * 0.9)
+        let luft = min(80, max(8, Double(hoehe) * Double(lager.frei) / Double(max(1, lager.gesamt))))
+        let raum = max(Double(hoehe) - boden - luft - Double(gruppen.count + 1) * 3, mindest * Double(gruppen.count))
+        let summe = max(1, Double(lager.beweglich))
+        var hoehen = gruppen.map { g in raum * g.reduce(0.0) { $0 + Double(lager.summen[$1] ?? 0) } / summe }
+        // Was zu klein zum Antippen wäre, wird angehoben. Den Platz dafür geben die großen Kartons anteilig her.
+        let klein = hoehen.indices.filter { hoehen[$0] < mindest }
+        let gross = hoehen.indices.filter { hoehen[$0] >= mindest }
+        let uebrig = raum - Double(klein.count) * mindest
+        let summeGross = max(1, gross.reduce(0) { $0 + hoehen[$1] })
+        for i in klein { hoehen[i] = mindest }
+        for i in gross { hoehen[i] = max(mindest, uebrig * hoehen[i] / summeGross) }
         return (zip(gruppen, hoehen).map { Reihe(arten: $0, hoehe: $1) }, boden, luft)
     }
 }
