@@ -1,0 +1,14 @@
+name: Bedienung
+options: {createIntermediateGroups: true}
+targets:
+  Bedienung:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [BedienungTests.swift]
+    settings:
+      base: {PRODUCT_BUNDLE_IDENTIFIER: at.ehofbauer.umzug.bedienung, GENERATE_INFOPLIST_FILE: YES, SWIFT_VERSION: "5.0", CODE_SIGNING_ALLOWED: NO, TEST_TARGET_NAME: ""}
+schemes:
+  Bedienung:
+    build: {targets: {Bedienung: [test]}}
+    test: {targets: [Bedienung]}

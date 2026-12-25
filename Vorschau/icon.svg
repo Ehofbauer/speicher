@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+<rect width="1024" height="1024" fill="#17395a"/>
+<path d="M0 800H1024V1024H0Z" fill="#102a44"/>
+<!-- offener Karton mit Pfeil nach oben hinaus -->
+<path d="M212 452 96 356l104-96 128 118z" fill="#ddb07a"/><path d="M812 452l116-96-104-96-128 118z" fill="#ddb07a"/>
+<path d="M212 452l116-74h368l116 74z" fill="#7c5227"/>
+<path d="M512 128 676 300H582V520H442V300H348z" fill="#f6f9fb"/>
+<path d="M212 452H812V832a20 20 0 0 1-20 20H232a20 20 0 0 1-20-20z" fill="#cf9a5b"/>
+<path d="M212 452H812V476H212z" fill="#ddb07a"/><path d="M212 822H812v10a20 20 0 0 1-20 20H232a20 20 0 0 1-20-20z" fill="#a4713a"/>
+<path d="M466 452h92v218l-11.5-14-11.5 14-11.5-14-11.5 14-11.5-14-11.5 14-11.5-14-11.500 14z" fill="#e0523b"/>
+</svg>

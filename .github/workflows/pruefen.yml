@@ -1,0 +1,31 @@
+name: App prüfen
+on:
+  workflow_dispatch:
+  push:
+    branches: [pruefung]
+permissions:
+  contents: write
+jobs:
+  pruefen:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen
+        run: |
+          mkdir -p /tmp/fotos && chmod 777 /tmp/fotos
+          bauen() { xcodebuild -project Umzug.xcodeproj -configuration Debug -derivedDataPath build CODE_SIGN_IDENTITY=- "$@" build > /tmp/bau.log 2>&1 && S=0 || S=1
+            grep -E "error:|warning: .*(Umzug|UmzugMac)/|/(Umzug|UmzugMac)/.*warning:|BUILD" /tmp/bau.log | sort -u | tee -a /tmp/fotos/bau.txt; return $S; }
+          A=0; bauen -scheme Umzug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' || A=1
+          bauen -scheme UmzugMac -destination 'platform=macOS' || A=1
+          exit $A
+      - name: Prüfstand
+        run: |
+          brew install xcodegen ffmpeg > /dev/null 2>&1; (cd Test/Bedienung && xcodegen -q)
+          python3 -u Test/pruefen.py 2>&1 | tee /tmp/fotos/protokoll.txt; exit ${PIPESTATUS[0]}
+      - name: Auf den Zweig „bilder“ legen
+        if: always()
+        run: |
+          cd /tmp/fotos && (sips -Z 1624 *.jpg > /dev/null 2>&1 || true); git init -q -b bilder && git add . \
+            && git -c user.name=bilder -c user.email=bilder@localhost commit -qm "Bilder von ${GITHUB_SHA:0:7}" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Umzug vom iPhone</title>
+<style>
+:root{--papier:#dfe8ee;--karte:#f6f9fb;--tinte:#13263a;--leise:#4d6175;--karton:#cf9a5b;--kante:#a4713a;--linie:#c3d0da;--gut:#14735a}
+@media(prefers-color-scheme:dark){:root{--papier:#0f1c2b;--karte:#1a2a3c;--tinte:#edf3f7;--leise:#a3b5c6;--linie:#2c4056;--gut:#6fd0ae}}
+*{box-sizing:border-box}body{margin:0;background:var(--papier);color:var(--tinte);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:640px;margin:0 auto;padding:48px 20px}h1{font-size:38px;line-height:1.1;font-weight:800;font-stretch:condensed;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}p{margin:0 0 20px;color:var(--leise)}
+button{font:inherit;font-weight:700;min-height:54px;padding:0 26px;border:0;border-radius:10px;background:var(--karton);color:#24160a;border-bottom:4px solid var(--kante);cursor:pointer}
+button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid var(--tinte);outline-offset:3px}
+ul{list-style:none;margin:28px 0 0;padding:0}li{display:flex;gap:14px;align-items:baseline;padding:13px 0;border-top:1px solid var(--linie)}
+li a{color:inherit;overflow-wrap:anywhere;flex:1}li b{font-variant-numeric:tabular-nums;white-space:nowrap}li i{font-style:normal;color:var(--gut);font-weight:700;white-space:nowrap}
+</style></head><body><main>
+<h1 id="t">Lädt …</h1><p id="u" aria-live="polite"></p><button id="k" hidden>Alle laden</button><ul id="l"></ul>
+</main><script>
+const code=location.pathname.split('/')[1],$=i=>document.getElementById(i);let d=[],an=false,dran=null,seit=0;
+const gr=b=>b>=1e9?(b/1e9).toLocaleString('de-AT',{maximumFractionDigits:2})+' GB':(b/1e6).toLocaleString('de-AT',{maximumFractionDigits:1})+' MB';
+function laden(n){const a=document.createElement('a');a.href=`/${code}/datei/${n}`;a.download='';document.body.append(a);a.click();a.remove()}
+function malen(){const rest=d.filter(x=>!x.stand).length,g=d.reduce((s,x)=>s+x.bytes,0);
+$('t').textContent=rest?(d.length==1?'1 Datei':d.length+' Dateien')+' vom iPhone, '+gr(g):'Alles geladen';
+$('u').textContent=!rest?'Schau kurz in deinen Downloads nach, ob alles da ist, und mach dann am iPhone weiter.':an?`Noch ${rest}. Lass die App am iPhone offen.`:'Fragt der Browser, ob er mehrere Dateien laden darf, sag Ja. Lass die App am iPhone offen.';
+$('k').hidden=!rest;$('k').disabled=an;$('k').textContent=an?'Wird geladen …':'Alle laden';
+$('l').replaceChildren(...d.map(x=>{const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('b'),i=document.createElement('i');a.href=`/${code}/datei/${x.n}`;a.download='';a.textContent=x.name;b.textContent=gr(x.bytes);i.textContent=x.stand?'Geladen':'';li.append(a,b,i);return li}))}
+async function schauen(){try{const neu=(await(await fetch(`/${code}/liste`)).json()).dateien;const anders=JSON.stringify(neu)!=JSON.stringify(d);d=neu;
+if(an){const x=d.find(x=>!x.stand);if(!x)an=false;else if(x.n!==dran){dran=x.n;laden(x.n)}}if(anders)malen()}
+catch{if(d.some(x=>!x.stand)){$('t').textContent='Das iPhone ist nicht erreichbar';$('u').textContent='Öffne dort Umzug und geh wieder auf „Auf den Computer“.'}else malen()}setTimeout(schauen,1200)}
+$('k').onclick=()=>{an=true;dran=null;malen()};schauen();
+</script></body></html>

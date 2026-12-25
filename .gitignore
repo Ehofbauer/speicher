@@ -1,0 +1,8 @@
+.DS_Store
+build/
+Payload/
+*.ipa
+*.zip
+xcuserdata/
+Test/Bedienung/*.xcodeproj
+__pycache__/
