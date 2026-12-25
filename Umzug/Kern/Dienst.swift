@@ -139,7 +139,7 @@ final class Dienst: @unchecked Sendable {
             let seite = Bundle.main.url(forResource: "seite", withExtension: "html").flatMap { try? Data(contentsOf: $0) } ?? Data()
             senden(v, 200, "text/html; charset=utf-8", seite)
         case ("GET", "liste", _):
-            let staende = schloss.withLock { staende }
+            let staende: [Stand] = schloss.withLock { self.staende }
             json(v, ["dateien": angebote.enumerated().map { i, a in
                 ["n": i, "name": namen[i], "ordner": a.ordner, "bytes": a.teil.bytes ?? 0, "zeit": a.teil.datum.timeIntervalSince1970, "stand": staende[i].rawValue] as [String: Any]
             }])
