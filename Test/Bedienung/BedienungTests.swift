@@ -19,8 +19,14 @@ final class BedienungTests: XCTestCase {
     private func tipp(_ name: String, warten: Double = 12) {
         let ziel = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         guard ziel.waitForExistence(timeout: warten) else { foto("FEHLT-\(name.prefix(12))"); return XCTFail("Knopf fehlt: \(name)") }
-        for _ in 0..<6 where !ziel.isHittable { app.swipeUp() }
-        ziel.tap()
+        // Die Seite darunter kann einen gleichnamigen Knopf haben, also den nehmen, den man wirklich antippen kann.
+        let passende = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name))
+        for _ in 0..<7 {
+            for i in 0..<min(passende.count, 5) where passende.element(boundBy: i).isHittable { return passende.element(boundBy: i).tap() }
+            app.swipeUp()
+        }
+        foto("VERDECKT-\(name.prefix(12))")
+        XCTFail("Knopf verdeckt: \(name)")
     }
 
     private func siehtText(_ text: String, warten: Double = 40) {
@@ -186,7 +192,10 @@ final class BedienungTests: XCTestCase {
         tipp("Auf den Computer")
         siehtText("Jetzt am Computer")
         // Einmal hinaus und wieder hinein, und kurz die App wechseln.
-        tipp("Zurück")
+        let zurueck = app.buttons.matching(NSPredicate(format: "label == 'Zurück'"))
+        let unten = (0..<zurueck.count).map { zurueck.element(boundBy: $0) }.max { $0.frame.minY < $1.frame.minY }
+        unten?.tap()
+        siehtText("Wohin damit?", warten: 5)
         tipp("Auf den Computer")
         siehtText("Jetzt am Computer")
         XCUIDevice.shared.press(.home)

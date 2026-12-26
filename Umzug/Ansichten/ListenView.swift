@@ -61,7 +61,7 @@ struct ListenView: View {
                 if seite == .art(.datei) { OrdnerVerwaltung() }
                 if seite == .auswahl {
                     Text(lager.zuWenig ? "Mehr kommt hier nicht zusammen. Zeig Umzug auf der Startseite noch Ordner oder räum bei den Apps auf." : "Tipp auf alles, was doch am iPhone bleiben soll.").foregroundStyle(Farbe.leise)
-                } else {
+                } else if abMB > 0 || da.count > 8 {
                     ScrollView(.horizontal) {
                         HStack(spacing: 8) {
                             ForEach([(0, "Alle Größen"), (100, "ab 100\u{00A0}MB"), (1000, "ab 1\u{00A0}GB")], id: \.0) { mb, text in
@@ -114,6 +114,7 @@ struct Stueckzeile: View {
     let umschalten: () -> Void
     let vorschau: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var schrift
     private var tag: String { stueck.datum.formatted(.dateTime.day().month(.abbreviated).year()) }
 
     var body: some View {
@@ -124,12 +125,15 @@ struct Stueckzeile: View {
             Button(action: umschalten) {
                 HStack(spacing: 10) {
                     // Bei Fotos sagt das Datum mehr als „IMG_4127“, bei Dateien der Name.
+                    let anordnung = schrift.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 6))
+                    anordnung {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(stueck.art == .datei ? stueck.name : tag).font(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                        Text(stueck.art == .datei ? stueck.name : tag).font(.body.weight(.semibold)).lineLimit(stueck.art == .datei ? 2 : 1).truncationMode(.middle)
                         Text(stueck.art == .datei ? tag : stueck.name).font(.footnote).foregroundStyle(Farbe.leise).lineLimit(1).truncationMode(.middle)
                     }
-                    Spacer(minLength: 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Text(stueck.bytes.alsGroesse).font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).layoutPriority(1)
+                    }
                     Image(systemName: istAn ? "checkmark.circle.fill" : "circle")
                         .font(.title2)
                         .foregroundStyle(istAn ? Farbe.blau : Farbe.leise.opacity(0.6))

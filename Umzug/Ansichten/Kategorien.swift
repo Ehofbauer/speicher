@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 /// Überblick: ein schmaler Balken für den ganzen Speicher, darunter jede Kategorie als Zeile zum Hineintippen.
 struct Kategorien: View {
     @Environment(Lager.self) private var lager
+    @Environment(\.dynamicTypeSize) private var schrift
     let oeffnen: (Art) -> Void
     let info: () -> Void
 
@@ -24,7 +25,7 @@ struct Kategorien: View {
                 Farbe.linie.frame(height: 1).padding(.leading, 54)
             }
             Button(action: info) {
-                zeile("Apps und iOS", "Nur in den Einstellungen", fest) {
+                zeile("Apps und iOS", "Selbst aufräumen", fest) {
                     Image(systemName: "square.grid.2x2.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Farbe.leise)
                         .frame(width: 40, height: 40).background(Farbe.fest, in: .rect(cornerRadius: 11))
                 }
@@ -45,12 +46,16 @@ struct Kategorien: View {
     private func zeile(_ titel: String, _ unter: String, _ bytes: Int64, @ViewBuilder _ symbol: () -> some View) -> some View {
         HStack(spacing: 14) {
             symbol()
-            VStack(alignment: .leading, spacing: 1) {
-                Text(titel).font(.body.weight(.semibold))
-                Text(unter).font(.footnote).foregroundStyle(Farbe.leise)
+            // Bei sehr großer Schrift rutscht die Größe unter den Namen.
+            let anordnung = schrift.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(spacing: 8))
+            anordnung {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(titel).font(.body.weight(.semibold))
+                    Text(unter).font(.footnote).foregroundStyle(Farbe.leise)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if bytes > 0 { Text(bytes.alsGroesse).font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).layoutPriority(1) }
             }
-            Spacer(minLength: 8)
-            if bytes > 0 { Text(bytes.alsGroesse).font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).layoutPriority(1) }
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Farbe.leise.opacity(0.7))
         }
         .padding(.vertical, 11)
