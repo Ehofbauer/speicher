@@ -72,15 +72,18 @@ final class BedienungTests: XCTestCase {
         let ja = system.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Vollen Zugriff' OR label CONTAINS[c] 'Full Access' OR label CONTAINS[c] 'alle Fotos'")).firstMatch
         XCTAssertTrue(ja.waitForExistence(timeout: 8))
         ja.tap()
-        siehtText("Die größten Brocken")
+        siehtText("Größte Dateien")
         sleep(2)
         foto("03-start-echt")
     }
 
     func test2StickUndLoeschen() {
         start(["-ziel", "/Volumes/STICK", "-ordner", "/tmp/umzug/ordner"])
-        siehtText("Die größten Brocken")
+        siehtText("Größte Dateien")
+        foto("09-start-ordner")
+        tipp("Dateien,", warten: 3)
         waehle("Projektdatei.mov")
+        app.navigationBars.buttons.firstMatch.tap()
         tipp("Alle ansehen")
         tipp("Alle auswählen")
         foto("10-liste-echt")
@@ -106,7 +109,7 @@ final class BedienungTests: XCTestCase {
         tipp("Fertig")
         sleep(2)
         foto("15-start-danach")
-        XCTAssertFalse(app.staticTexts["Die größten Brocken"].exists, "Es ist noch etwas da")
+        XCTAssertFalse(app.staticTexts["Größte Dateien"].exists, "Es ist noch etwas da")
         tipp("Verlauf")
         sleep(1)
         foto("16-verlauf")
@@ -133,7 +136,7 @@ final class BedienungTests: XCTestCase {
         tipp("Am iPhone behalten")
         siehtText("schon drüben, aber noch am iPhone")
         foto("22-noch-da")
-        XCTAssertTrue(app.staticTexts["Die größten Brocken"].exists)
+        XCTAssertTrue(app.staticTexts["Größte Dateien"].exists)
     }
 
     func test4Abbrechen() {
@@ -182,7 +185,14 @@ final class BedienungTests: XCTestCase {
         tipp("Rüberspielen")
         tipp("Auf den Computer")
         siehtText("Jetzt am Computer")
-        sleep(1)
+        // Einmal hinaus und wieder hinein, und kurz die App wechseln.
+        tipp("Zurück")
+        tipp("Auf den Computer")
+        siehtText("Jetzt am Computer")
+        XCUIDevice.shared.press(.home)
+        sleep(6)
+        app.activate()
+        sleep(3)
         foto("30-computer-echt")
         mac("kabel-holen", warten: 120)
         siehtText("Alles drüben", warten: 20)
@@ -241,7 +251,9 @@ final class BedienungTests: XCTestCase {
         siehtText("Alles drüben", warten: 20)
         // Kopien sind da, also auf der Startseite nachträglich löschen.
         tipp("Am iPhone behalten")
-        tipp("Vom iPhone löschen")
+        let spaeter = app.buttons.matching(NSPredicate(format: "label ENDSWITH 'vom iPhone löschen'")).firstMatch
+        XCTAssertTrue(spaeter.waitForExistence(timeout: 10))
+        spaeter.tap()
         imSystemLoeschen()
         siehtText("Gelöscht. Fotos und Videos", warten: 20)
         foto("50-spaeter-geloescht")

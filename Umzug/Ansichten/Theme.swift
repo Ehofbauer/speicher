@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Alle Farben an einer Stelle: helles Grau, weiße Flächen, Blau für alles zum Antippen und eine kräftige Farbe pro Karton.
+/// Alle Farben an einer Stelle: helles Grau, weiße Flächen, Blau für alles zum Antippen und eine Farbe pro Kategorie.
 enum Farbe {
     static let papier = zwei(0xF2F3F7, 0x0B0C10)
     static let karte = zwei(0xFFFFFF, 0x191B22)
@@ -14,20 +14,18 @@ enum Farbe {
     /// Blau als Schriftfarbe, im Dunkeln heller.
     static let knopf = zwei(0x0A5FE0, 0x6BA6FF)
 
-    static func karton(_ art: Art) -> Color {
+    /// Farbe einer Kategorie. Geprüft: auch bei Rot-Grün-Schwäche unterscheidbar, hell und dunkel.
+    static func art(_ art: Art) -> Color {
         switch art {
-        case .video: blau
-        case .aufnahme: Color(hex: 0xE8204F)
-        case .foto: Color(hex: 0xFF9F0A)
-        case .screenshot: Color(hex: 0x7A4DFF)
-        case .datei: Color(hex: 0x34C467)
+        case .video: zwei(0x0A6CFF, 0x3B82FF)
+        case .foto: zwei(0xF08C00, 0xC97A00)
+        case .aufnahme: zwei(0xE8204F, 0xF0416B)
+        case .screenshot: zwei(0x7A4DFF, 0x8E68FF)
+        case .datei: zwei(0x1FA855, 0x1FA855)
         }
     }
 
-    /// Schrift auf dem Karton. Orange und Grün brauchen dunkle.
-    static func aufKarton(_ art: Art) -> Color {
-        art == .foto || art == .datei ? Color(hex: 0x1C1200) : .white
-    }
+    static let paket = Color(hex: 0xFF9F0A)
 
     private static func zwei(_ hell: UInt32, _ dunkel: UInt32) -> Color {
         Color(UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dunkel : hell)) })
@@ -100,6 +98,44 @@ struct Aufkleber: View {
     }
 }
 
+/// Karton von vorne: hellere Deckelkante, weißes Klebeband mit gezackter Abrisskante.
+struct Kartonflaeche: View {
+    let farbe: Color
+    var ecke = 14.0
+
+    var body: some View {
+        Canvas { bild, g in
+            let r = CGRect(origin: .zero, size: g)
+            bild.clip(to: Path(roundedRect: r, cornerRadius: min(ecke, g.height / 3), style: .continuous))
+            bild.fill(Path(r), with: .color(farbe))
+            let deckel = min(9, g.height * 0.16)
+            bild.fill(Path(CGRect(x: 0, y: 0, width: g.width, height: deckel)), with: .color(.white.opacity(0.26)))
+            let links = min(16, g.width * 0.2), breit = min(12, g.width * 0.18)
+            let ende = min(g.height - 6, max(24, g.height * 0.62))
+            var band = Path()
+            band.move(to: CGPoint(x: links, y: 0))
+            band.addLine(to: CGPoint(x: links, y: ende))
+            for i in 0..<4 {
+                band.addLine(to: CGPoint(x: links + breit * (Double(i) + 0.5) / 4, y: ende - 3.5))
+                band.addLine(to: CGPoint(x: links + breit * Double(i + 1) / 4, y: ende))
+            }
+            band.addLine(to: CGPoint(x: links + breit, y: 0))
+            band.closeSubpath()
+            bild.fill(band, with: .color(.white.opacity(0.85)))
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct Antippen: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .brightness(configuration.isPressed ? -0.06 : 0)
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(.snappy(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 /// Schlichte Fläche für einen Hinweis.
 struct Zettel<Inhalt: View>: View {
     @ViewBuilder let inhalt: Inhalt
@@ -108,5 +144,20 @@ struct Zettel<Inhalt: View>: View {
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Farbe.karte, in: .rect(cornerRadius: 22))
+    }
+}
+
+/// Farbiges Symbol einer Kategorie, überall gleich.
+struct Artsymbol: View {
+    let art: Art
+    var groesse = 40.0
+
+    var body: some View {
+        Image(systemName: art.symbol)
+            .font(.system(size: groesse * 0.43, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: groesse, height: groesse)
+            .background(Farbe.art(art), in: .rect(cornerRadius: groesse * 0.27))
+            .accessibilityHidden(true)
     }
 }

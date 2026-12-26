@@ -59,10 +59,23 @@ final class Dienst: @unchecked Sendable {
     }
 
     func starten() throws {
+        try horchen(versuch: 0)
+    }
+
+    /// iOS schließt den Anschluss manchmal, etwa wenn man kurz die App wechselt. Dann geht er von selbst wieder auf.
+    private func horchen(versuch: Int) throws {
         let art = NWParameters.tcp
         art.allowLocalEndpointReuse = true
         let horcher = try NWListener(using: art, on: NWEndpoint.Port(rawValue: Self.port)!)
         horcher.newConnectionHandler = { [weak self] in self?.annehmen($0) }
+        horcher.stateUpdateHandler = { [weak self, weak horcher] stand in
+            guard case .failed = stand, let self else { return }
+            horcher?.cancel()
+            netz.asyncAfter(deadline: .now() + min(3, 0.4 * Double(versuch + 1))) {
+                guard !self.istZu else { return }
+                try? self.horchen(versuch: versuch + 1)
+            }
+        }
         horcher.start(queue: netz)
         self.horcher = horcher
     }

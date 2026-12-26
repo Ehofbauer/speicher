@@ -58,6 +58,7 @@ struct ListenView: View {
         let alleAn = !ids.isEmpty && ids.isSubset(of: lager.auswahl)
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if seite == .art(.datei) { OrdnerVerwaltung() }
                 if seite == .auswahl {
                     Text(lager.zuWenig ? "Mehr kommt hier nicht zusammen. Zeig Umzug auf der Startseite noch Ordner oder räum bei den Apps auf." : "Tipp auf alles, was doch am iPhone bleiben soll.").foregroundStyle(Farbe.leise)
                 } else {
@@ -113,6 +114,8 @@ struct Stueckzeile: View {
     let umschalten: () -> Void
     let vorschau: () -> Void
 
+    private var tag: String { stueck.datum.formatted(.dateTime.day().month(.abbreviated).year()) }
+
     var body: some View {
         HStack(spacing: 12) {
             Button(action: vorschau) { Bildchen(stueck: stueck).frame(width: 60, height: 60).clipShape(.rect(cornerRadius: 12)) }
@@ -120,12 +123,13 @@ struct Stueckzeile: View {
                 .accessibilityLabel("\(stueck.name) anschauen")
             Button(action: umschalten) {
                 HStack(spacing: 10) {
+                    // Bei Fotos sagt das Datum mehr als „IMG_4127“, bei Dateien der Name.
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(stueck.bytes.alsGroesse).font(.aufdruck(.headline)).monospacedDigit()
-                        Text(stueck.name).font(.subheadline).lineLimit(1).truncationMode(.middle)
-                        Text(stueck.datum.formatted(.dateTime.day().month(.abbreviated).year())).font(.footnote).foregroundStyle(Farbe.leise)
+                        Text(stueck.art == .datei ? stueck.name : tag).font(.body.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                        Text(stueck.art == .datei ? tag : stueck.name).font(.footnote).foregroundStyle(Farbe.leise).lineLimit(1).truncationMode(.middle)
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 6)
+                    Text(stueck.bytes.alsGroesse).font(.body.weight(.semibold)).monospacedDigit().lineLimit(1).layoutPriority(1)
                     Image(systemName: istAn ? "checkmark.circle.fill" : "circle")
                         .font(.title2)
                         .foregroundStyle(istAn ? Farbe.blau : Farbe.leise.opacity(0.6))
@@ -150,7 +154,7 @@ struct Bildchen: View {
             if let bild {
                 Color.clear.overlay { Image(uiImage: bild).resizable().scaledToFill() }.clipped()
             } else {
-                Farbe.karton(stueck.art)
+                Farbe.art(stueck.art)
                 Image(systemName: stueck.art.symbol).font(.title3).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if stueck.dauer > 0 {

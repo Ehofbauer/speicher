@@ -1,9 +1,9 @@
 import Foundation
 import Photos
 
-/// Wonach die App sortiert. Jede Art ist ein Karton auf der Startseite.
+/// Wonach die App sortiert. Jede Art ist eine Zeile auf der Startseite.
 enum Art: String, Codable, CaseIterable, Identifiable {
-    case video, aufnahme, foto, screenshot, datei
+    case video, foto, aufnahme, screenshot, datei
 
     var id: String { rawValue }
 
@@ -17,13 +17,10 @@ enum Art: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Für schmale Kartons.
-    var kurz: String { self == .aufnahme ? "Bildschirm" : name }
-
     var symbol: String {
         switch self {
         case .video: "video.fill"
-        case .aufnahme: "record.circle"
+        case .aufnahme: "iphone"
         case .foto: "photo.fill"
         case .screenshot: "camera.viewfinder"
         case .datei: "doc.fill"
@@ -67,10 +64,11 @@ struct UmzugFehler: LocalizedError {
 }
 
 extension Int64 {
-    /// 4210000000 wird zu „4,21 GB“, mit geschütztem Leerzeichen.
+    /// Kurz und gut lesbar: 4210000000 wird zu „4,2 GB“, 53700000 zu „54 MB“.
     var alsGroesse: String {
-        Swift.max(0, self).formatted(.byteCount(style: .file, allowedUnits: [.kb, .mb, .gb, .tb], spellsOutZero: false))
-            .replacingOccurrences(of: " ", with: "\u{00A0}")
+        let b = Double(Swift.max(0, self))
+        let (wert, einheit, stellen) = b >= 999_500_000 ? (b / 1e9, "GB", 1) : b >= 999_500 ? (b / 1e6, "MB", 0) : ((b / 1e3).rounded(.up), "KB", 0)
+        return wert.formatted(.number.precision(.fractionLength(0...stellen))) + "\u{00A0}" + einheit
     }
 }
 

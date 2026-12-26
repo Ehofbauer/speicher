@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 enum Seite: Hashable { case art(Art), alle, auswahl, verlauf }
 
@@ -17,7 +16,6 @@ struct StartView: View {
     @State private var weg: [Seite] = []
     @State private var blatt: Umzugsblatt?
     @State private var infoOffen = false
-    @State private var ordnerOffen = false
     @State private var hinweis: String?
     @State private var vorschau: Stueck?
     @State private var loescht = false
@@ -51,16 +49,18 @@ struct StartView: View {
                         kopf
                         Spacer()
                         Button { weg.append(.verlauf) } label: {
-                            Image(systemName: "clock.arrow.circlepath").font(.title3).frame(width: 48, height: 48).foregroundStyle(Farbe.tinte).background(Farbe.karte, in: .circle)
+                            Image(systemName: "clock.arrow.circlepath").font(.system(size: 20)).frame(width: 48, height: 48).foregroundStyle(Farbe.tinte).background(Farbe.karte, in: .circle)
                         }
                         .accessibilityLabel("Verlauf")
                     }
                     if lager.alle.isEmpty && !lager.sucht && !lager.darfLesen { gesperrt }
-                    Laderaum(hoehe: 360) { weg.append(.art($0)) } info: { infoOffen = true }
                     if !lager.wartend.isEmpty { nochDa }
                     if lager.sucht { fortschritt }
+                    Kategorien { weg.append(.art($0)) } info: { infoOffen = true }
                     if !lager.alle.isEmpty { platzSchaffen; groesste }
-                    ordner
+                    if lager.nurCloud > 0 {
+                        Text("\(lager.nurCloud) Fotos und Videos liegen im Original nur in iCloud. Sie brauchen hier kaum Platz und fehlen deshalb in der Liste.").font(.footnote).foregroundStyle(Farbe.leise)
+                    }
                 }
                 .padding(16)
             }
@@ -74,10 +74,6 @@ struct StartView: View {
         .fullScreenCover(item: $blatt, onDismiss: { if lager.auswahl.isEmpty { weg = [] } }) { RueberView(lauf: $0.lauf).environment(lager) }
         .sheet(isPresented: $infoOffen) { AppsInfoView() }
         .sheet(item: $vorschau) { VorschauView(stueck: $0) }
-        .fileImporter(isPresented: $ordnerOffen, allowedContentTypes: [.folder]) { ergebnis in
-            guard case .success(let url) = ergebnis else { return }
-            do { try lager.ordnerDazu(url) } catch { hinweis = error.localizedDescription }
-        }
         .alert("Hinweis", isPresented: .init(get: { hinweis != nil }, set: { if !$0 { hinweis = nil } })) { Button("OK") {} } message: { Text(hinweis ?? "") }
     }
 
@@ -107,8 +103,7 @@ struct StartView: View {
         let menge = eintraege.reduce(0) { $0 + $1.bytes }
         return Zettel {
             Text("\(anzahl(eintraege.count)) schon drüben, aber noch am iPhone").font(.headline)
-            Text("Die Kopien sind geprüft. Lösch die Originale, dann \(eintraege.count == 1 ? "wird" : "werden") \(menge.alsGroesse) frei.").foregroundStyle(Farbe.leise)
-            Button("Vom iPhone löschen") {
+            Button("\(menge.alsGroesse) vom iPhone löschen") {
                 let ids = Set(eintraege.map(\.stueck))
                 loescht = true
                 Task {
@@ -136,7 +131,10 @@ struct StartView: View {
 
     private var platzSchaffen: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Wie viel Platz brauchst du?").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Schnell Platz machen").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                Text("Umzug schlägt dir die größten Sachen vor.").font(.subheadline).foregroundStyle(Farbe.leise)
+            }
             HStack(spacing: 8) {
                 ForEach([5, 10, 20], id: \.self) { gb in
                     Button {
@@ -145,23 +143,22 @@ struct StartView: View {
                     } label: {
                         Text("\(gb)\u{00A0}GB").font(.aufdruck(.title3)).frame(maxWidth: .infinity, minHeight: 54).background(Farbe.karte, in: .rect(cornerRadius: 18))
                     }
-                    .buttonStyle(KartonDruck())
+                    .buttonStyle(Antippen())
                     .accessibilityLabel("\(gb) Gigabyte freimachen")
                 }
             }
-            Text("Umzug sucht dir die größten Sachen dafür heraus. Du entscheidest, was wirklich mitkommt.").font(.subheadline).foregroundStyle(Farbe.leise)
         }
     }
 
     private var groesste: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Die größten Brocken").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                Text("Größte Dateien").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Alle ansehen") { weg.append(.alle) }.font(.subheadline.weight(.semibold)).foregroundStyle(Farbe.knopf).frame(minHeight: 44)
             }
             VStack(spacing: 0) {
-                ForEach(lager.alle.prefix(6)) { s in
+                ForEach(lager.alle.prefix(5)) { s in
                     if s.id != lager.alle.first?.id { Farbe.linie.frame(height: 1) }
                     Stueckzeile(stueck: s, istAn: lager.auswahl.contains(s.id)) { lager.umschalten(s) } vorschau: { vorschau = s }
                 }
@@ -169,27 +166,6 @@ struct StartView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 4)
             .background(Farbe.karte, in: .rect(cornerRadius: 22))
-        }
-    }
-
-    private var ordner: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Ordner aus „Dateien“").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
-            Text("Die sieht Umzug erst, wenn du sie ihm einmal zeigst. Am schnellsten: „Auf meinem iPhone“ wählen und auf „Öffnen“ tippen.").font(.subheadline).foregroundStyle(Farbe.leise)
-            ForEach(lager.ordner) { o in
-                HStack {
-                    Image(systemName: "folder.fill").foregroundStyle(Farbe.blau)
-                    Text(o.name)
-                    Spacer()
-                    Button("Entfernen") { lager.ordnerWeg(o) }.font(.subheadline.weight(.semibold)).foregroundStyle(Farbe.knopf).frame(minHeight: 44).accessibilityLabel("\(o.name) aus Umzug entfernen")
-                }
-            }
-            Button { ordnerOffen = true } label: { Label("Ordner dazugeben", systemImage: "folder.badge.plus") }
-                .buttonStyle(Nebenknopf())
-                .background(Farbe.karte, in: .rect(cornerRadius: 18))
-            if lager.nurCloud > 0 {
-                Text("\(lager.nurCloud) Fotos und Videos liegen im Original nur in iCloud. Sie brauchen hier kaum Platz und fehlen deshalb in der Liste.").font(.footnote).foregroundStyle(Farbe.leise)
-            }
         }
     }
 
@@ -201,6 +177,7 @@ struct StartView: View {
         case "gewaehlt": lager.auswahl = Set(vier.prefix(2).map(\.id))
         case "liste": lager.auswahl = Set(vier.prefix(3).map(\.id)); weg = [.art(.video)]
         case "vorschlag": lager.vorschlagen(10_000_000_000); weg = [.auswahl]
+        case "dateien": weg = [.art(.datei)]
         case "info": infoOffen = true
         case "verlauf":
             for (i, s) in lager.alle.prefix(7).enumerated() { lager.merken(s, ziel: i % 3 == 0 ? "Computer übers Kabel, Vom iPhone/\(s.art.name)" : "SANDISK, Vom iPhone/\(s.art.name)/\(s.name)") }
@@ -253,12 +230,8 @@ struct WillkommenView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                VStack(spacing: 6) {
-                    HStack(spacing: 6) { Kartonflaeche(farbe: Farbe.karton(.foto)).frame(width: 112); Kartonflaeche(farbe: Farbe.karton(.aufnahme)) }.frame(width: 236, height: 70)
-                    Kartonflaeche(farbe: Farbe.karton(.video), ecke: 18).frame(width: 236, height: 112)
-                }
-                .padding(.top, 36)
+            VStack(alignment: .leading, spacing: 18) {
+                Fahrt(anteil: 0.5, ziel: "externaldrive.fill").padding(.top, 24).padding(.bottom, 8)
                 Text("Dein iPhone ist voll? Dann zieht was aus.").font(.aufdruck(.largeTitle)).tracking(-1).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 16) {
                     punkt("magnifyingglass", "Umzug zeigt dir, welche Videos, Fotos und Dateien am meisten Platz brauchen.")
@@ -298,8 +271,8 @@ struct AppsInfoView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("iOS lässt keine App in andere Apps hineinschauen. Diesen Teil kann Umzug also nur anzeigen, aufräumen musst du ihn selbst.").fixedSize(horizontal: false, vertical: true)
-                    Text("So findest du die Platzfresser").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
+                    Text("iOS lässt keine App in andere Apps hineinschauen.").font(.headline)
+                    Text("Diesen Teil kann Umzug nur anzeigen. Aufräumen musst du ihn selbst, das geht so:").foregroundStyle(Farbe.leise)
                     schritt("Einstellungen, Allgemein, iPhone-Speicher", "Dort stehen alle Apps nach Größe. „App auslagern“ macht Platz und behält deine Daten.")
                     schritt("WhatsApp", "Einstellungen, Speicher und Daten, Speicher verwalten. Dort liegen oft viele GB an alten Videos.")
                     schritt("TikTok, Instagram, Spotify", "Diese Apps sammeln Zwischenspeicher. Den leerst du in der jeweiligen App oder indem du sie neu installierst.")

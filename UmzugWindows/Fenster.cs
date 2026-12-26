@@ -206,7 +206,7 @@ namespace Umzug
             int n = angebote.Count;
             switch (lage)
             {
-                case Lage.KeinDienst: titel = "Einmal einrichten"; unter = "Damit Windows dein iPhone am Kabel erkennt, braucht es das Programm „Apple-Geräte“ von Apple. Installier es und öffne es einmal."; break;
+                case Lage.KeinDienst: titel = "Einmal einrichten"; unter = "Damit Windows dein iPhone am Kabel erkennt, braucht es das Programm „Apple-Geräte“ von Apple. Installier es, öffne es und lass es offen, dann geht es hier von selbst weiter."; break;
                 case Lage.Keins: titel = "Steck dein iPhone an"; unter = "Nimm ein Kabel, entsperr das iPhone und stimm bei „Diesem Computer vertrauen?“ zu."; break;
                 case Lage.AppZu: titel = "iPhone ist angesteckt"; unter = "Öffne dort die App Umzug, wähl aus, was weg soll, und tipp auf „Rüberspielen“ und dann „Auf den Computer“."; break;
                 case Lage.Laedt: titel = "Holt vom iPhone"; unter = "Lass das Kabel stecken und die App am iPhone offen."; break;

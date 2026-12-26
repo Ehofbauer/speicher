@@ -86,7 +86,7 @@ struct RueberView: View {
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
             .background(Farbe.karte, in: .rect(cornerRadius: 22))
         }
-        .buttonStyle(KartonDruck())
+        .buttonStyle(Antippen())
     }
 
     // MARK: Läuft
@@ -215,7 +215,7 @@ struct Fahrt: View {
                 Capsule().fill(Farbe.linie).frame(height: 4)
                 Capsule().fill(Farbe.blau).frame(width: anteil >= 1 ? g.size.width : 64 + max(0, strecke + 56) * anteil, height: 4)
                 Image(systemName: "iphone").font(.system(size: 44)).frame(width: 56).padding(.bottom, 10)
-                Kartonflaeche(farbe: Farbe.karton(.foto), ecke: 9).frame(width: 56, height: 44).padding(.bottom, 8).offset(x: 64 + strecke * anteil)
+                Kartonflaeche(farbe: Farbe.paket, ecke: 9).frame(width: 56, height: 44).padding(.bottom, 8).offset(x: 64 + strecke * anteil)
                 Image(systemName: ziel).font(.system(size: 40)).frame(width: 64).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
