@@ -1,0 +1,58 @@
+iPhone 13 mini mit iOS 26.5
+Stick STICK ExFAT ok
+Stick MINI ExFAT ok
+Stick ALTSTICK MS-DOS FAT32 ok
+2026-12-26 15:08:22.183 Umzug[27055:79675] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/at.ehofbauer.umzug.mac.savedState
+2026-12-26 15:08:24.753 Umzug[27549:81099] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/at.ehofbauer.umzug.mac.savedState
+2026-12-26 15:08:29.665 Umzug[27926:82062] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/at.ehofbauer.umzug.mac.savedState
+2026-12-26 15:08:34.334 Umzug[28112:82599] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/at.ehofbauer.umzug.mac.savedState
+2026-12-26 15:08:39.656 Umzug[28132:82737] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/td/609dj45d7gl546wl1mn7dsbh0000gn/T/at.ehofbauer.umzug.mac.savedState
+BESTANDEN test1ErsterStart
+    /Volumes/STICK 11 Dateien, 4 von 4 Originalen bitgleich
+    stick-pruefen -> ok
+    ordner-noch-da -> ok
+    ordner-leer -> ok
+BESTANDEN test2StickUndLoeschen
+    stick-raus -> ok
+    stick-rein -> ok
+    /Volumes/STICK 4 Dateien, 4 von 4 Originalen bitgleich
+    stick-pruefen -> ok
+BESTANDEN test3StickWeg
+    keine-reste -> ok
+BESTANDEN test4Abbrechen
+BESTANDEN test5StickZuKlein
+    ok /tmp/umzug/mac/Vom iPhone/Video0.mov
+    ok /tmp/umzug/mac/Vom iPhone/Video1.mov
+    ok /tmp/umzug/mac/Vom iPhone/Video2.mov
+    ok /tmp/umzug/mac/Vom iPhone/Bild.jpg
+    fehlt 0
+    
+    /tmp/umzug/mac 4 Dateien, 4 von 4 Originalen bitgleich
+    kabel-holen -> ok
+BESTANDEN test6Kabel
+    ok /tmp/umzug/windows/Vom iPhone/Video0.mov
+    ok /tmp/umzug/windows/Vom iPhone/Video1.mov
+    ok /tmp/umzug/windows/Vom iPhone/Video2.mov
+    ok /tmp/umzug/windows/Vom iPhone/Bild.jpg
+    fehlt 0
+     
+    /tmp/umzug/windows 4 Dateien, 4 von 4 Originalen bitgleich
+    windows-holen -> ok
+BESTANDEN test6Windows
+    /tmp/umzug/browser 4 Dateien, 4 von 4 Originalen bitgleich
+    browser -> ok
+BESTANDEN test7Browser
+BESTANDEN test8Auswahlfenster
+BESTANDEN test8VorschlagZurueck
+Riesig.mov ok
+    Arbeitsspeicher der App höchstens 341 MB, am Anfang 169 MB
+    riesig-stick -> ok
+    ok /tmp/umzug/mac/Vom iPhone/Riesig.mov
+    fehlt 0
+    
+    /tmp/umzug/mac 1 Dateien, 0 von 4 Originalen bitgleich
+    Arbeitsspeicher der App höchstens 360 MB, am Anfang 169 MB
+    riesig-kabel -> ok
+BESTANDEN test9Riesig
+Abstürze: 0
+ERGEBNIS: alles bestanden
