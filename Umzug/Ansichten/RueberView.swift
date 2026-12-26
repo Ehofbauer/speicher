@@ -54,7 +54,7 @@ struct RueberView: View {
 
     @ViewBuilder private var ziel: some View {
         ueberschrift("Wohin damit?", "\(anzahl(lauf.stuecke.filter { lauf.stand[$0.id] != .drueben }.count)), \((lauf.bytes - lauf.drueben.reduce(0) { $0 + $1.bytes }).alsGroesse)")
-        wahl("externaldrive.fill", "Auf den USB-Stick", "Stick anstecken, dann im nächsten Fenster auf „Durchsuchen“, den Stick antippen und „Öffnen“.") {
+        wahl("externaldrive.fill", "Auf den USB-Stick", "Stick anstecken. Dann unten auf „Durchsuchen“, bis „Speicherorte“ da steht, Stick antippen und „Öffnen“.") {
             #if DEBUG
             if let pfad = UserDefaults.standard.string(forKey: "ziel") { return lauf.aufStick(URL(filePath: pfad)) }
             #endif

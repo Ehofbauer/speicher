@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     branches: [pruefung]
+concurrency:
+  group: pruefung
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:

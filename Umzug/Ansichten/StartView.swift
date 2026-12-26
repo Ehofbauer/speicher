@@ -175,7 +175,7 @@ struct StartView: View {
     private var ordner: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ordner aus „Dateien“").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
-            Text("Downloads oder Projekte sieht Umzug erst, wenn du ihm den Ordner einmal zeigst.").font(.subheadline).foregroundStyle(Farbe.leise)
+            Text("Die sieht Umzug erst, wenn du sie ihm einmal zeigst. Am schnellsten: „Auf meinem iPhone“ wählen und auf „Öffnen“ tippen.").font(.subheadline).foregroundStyle(Farbe.leise)
             ForEach(lager.ordner) { o in
                 HStack {
                     Image(systemName: "folder.fill").foregroundStyle(Farbe.blau)
