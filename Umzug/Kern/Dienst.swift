@@ -29,6 +29,7 @@ final class Dienst: @unchecked Sendable {
     private let angebote: [Angebot]
     private let namen: [String]
     private let melden: (Ereignis) -> Void
+    private let bild: (String, CGFloat) async -> Data?
     private let netz = DispatchQueue(label: "umzug.netz")
     private let schloss = NSLock()
     private var horcher: NWListener?
@@ -39,9 +40,10 @@ final class Dienst: @unchecked Sendable {
     private var falsch = 0
     private var zu = false
 
-    init(_ angebote: [Angebot], melden: @escaping (Ereignis) -> Void) {
+    init(_ angebote: [Angebot], bild: @escaping (String, CGFloat) async -> Data?, melden: @escaping (Ereignis) -> Void) {
         self.angebote = angebote
         self.melden = melden
+        self.bild = bild
         staende = Array(repeating: .offen, count: angebote.count)
         // Gleiche Namen im selben Ordner bekommen eine Nummer.
         var vergeben: Set<String> = []
@@ -158,6 +160,11 @@ final class Dienst: @unchecked Sendable {
             }])
         case ("GET", "datei", let n?) where angebote.indices.contains(n):
             ausliefern(v, n)
+        case ("GET", "bild", let n?) where angebote.indices.contains(n):
+            let kante = CGFloat(min(1600, max(60, weg.count > 3 ? Int(weg[3]) ?? 200 : 200)))
+            Task.detached(priority: .utility) { [self] in
+                if let daten = await bild(angebote[n].stueck, kante) { senden(v, 200, "image/jpeg", daten) } else { antwort(v, 404, "Kein Bild") }
+            }
         case ("POST", "da", let n?) where angebote.indices.contains(n) && weg.count > 3:
             let stimmt = schloss.withLock { summen[n] == weg[3].lowercased() }
             guard stimmt else { return antwort(v, 409, "Prüfsumme stimmt nicht") }

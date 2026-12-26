@@ -61,6 +61,19 @@ struct RueberView: View {
             stickOffen = true
         }
         wahl("laptopcomputer", "Auf den Computer", "MacBook oder Windows-PC, mit Kabel oder ohne im selben WLAN.") { lauf.anComputer() }
+        if lauf.bearbeitete > 0 {
+            Toggle(isOn: $lauf.mitOriginalen) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Unbearbeitete Originale mitnehmen").font(.headline)
+                    Text(lauf.mitOriginalen
+                         ? "\(lauf.bearbeitete) Stück hast du geschnitten oder bearbeitet. Die Fassung davor kommt in einen eigenen Unterordner."
+                         : "Es kommt nur mit, was du am iPhone siehst. Nach dem Löschen ist die Fassung vor dem Schneiden weg.").font(.subheadline).foregroundStyle(Farbe.leise)
+                }
+            }
+            .tint(Farbe.blau)
+            .padding(18)
+            .background(Farbe.karte, in: .rect(cornerRadius: 22))
+        }
         Button("Ohne Kopie löschen") { direktLoeschen = true }
             .buttonStyle(Nebenknopf(farbe: Farbe.warnung))
             .confirmationDialog("Wirklich ohne Kopie löschen?", isPresented: $direktLoeschen, titleVisibility: .visible) {
@@ -151,13 +164,34 @@ struct RueberView: View {
             ueberschrift("Nichts übertragen", "Am iPhone ist noch alles da.")
         } else {
             ueberschrift(lauf.fehler.isEmpty ? "Alles drüben" : "\(da.count) von \(lauf.stuecke.count) drüben",
-                         "\(anzahl(da.count)) mit \(da.reduce(0) { $0 + $1.bytes }.alsGroesse) \(da.count == 1 ? "ist" : "sind") geprüft und \(da.count == 1 ? "liegt" : "liegen") im Ordner „Vom iPhone“.")
+                         "\(da.reduce(0) { $0 + $1.bytes }.alsGroesse), jede Kopie ist geprüft.")
             Fahrt(anteil: 1, ziel: lauf.zielname == "Computer" ? "laptopcomputer" : "externaldrive.fill")
         }
+        if !da.isEmpty, lauf.geladen.isEmpty { nachzaehlen }
         Standliste(lauf: lauf)
         if !da.isEmpty, lauf.geladen.isEmpty {
             Text("Verwendest du iCloud-Fotos? Dann verschwinden gelöschte Fotos auch dort und auf deinen anderen Geräten. Die Kopie bleibt.").font(.footnote).foregroundStyle(Farbe.leise)
         }
+    }
+
+    /// Damit man ohne Rechnen prüfen kann, ob wirklich alles da ist.
+    private var nachzaehlen: some View {
+        let z = lauf.dateienDrueben
+        return Zettel {
+            Text("Zum Nachzählen").font(.headline)
+            zaehlzeile("Neu im Ordner „\(Zielordner.haupt)“", z.haupt)
+            if z.originale > 0 { zaehlzeile("Neu im Unterordner „\(Zielordner.originale)“", z.originale) }
+            if z.haupt > lauf.drueben.count { Text("Live Photos bestehen aus zwei Dateien, Bild und Video.").font(.footnote).foregroundStyle(Farbe.leise) }
+        }
+    }
+
+    private func zaehlzeile(_ text: String, _ n: Int) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(text).foregroundStyle(Farbe.leise)
+            Spacer(minLength: 12)
+            Text(anzahl(n)).font(.body.weight(.semibold)).monospacedDigit().layoutPriority(1)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var geschafft: some View {

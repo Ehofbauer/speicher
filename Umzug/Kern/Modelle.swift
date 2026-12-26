@@ -42,6 +42,8 @@ struct Stueck: Identifiable, Hashable {
     let bytes: Int64
     let datum: Date
     var dauer: Double = 0
+    /// Geschnitten oder bearbeitet: Es gibt zusätzlich ein unverändertes Original.
+    var bearbeitet = false
     let ort: Ort
 
     static func == (a: Stueck, b: Stueck) -> Bool { a.id == b.id && a.bytes == b.bytes }
@@ -53,8 +55,29 @@ struct Teil {
     let name: String
     let bytes: Int64?
     let datum: Date
+    /// Die Fassung von vor dem Bearbeiten. Sie kommt in einen eigenen Unterordner, damit im Hauptordner genau das liegt, was man am iPhone sieht.
+    var istOriginal = false
     /// Liefert den Inhalt stückweise. Der Empfänger darf bremsen, indem er wartet.
     let lesen: (@escaping (Data) throws -> Void) async throws -> Void
+}
+
+enum Zielordner {
+    static let haupt = "Vom iPhone"
+    static let originale = "Unbearbeitete Originale"
+}
+
+/// Reihenfolge in den Listen. Der Computer bekommt die Dateien in derselben Reihenfolge.
+enum Reihung: String, CaseIterable {
+    case groesse = "Größte zuerst", name = "Nach Name", neu = "Neueste zuerst", alt = "Älteste zuerst"
+
+    func sortieren(_ liste: [Stueck]) -> [Stueck] {
+        switch self {
+        case .groesse: liste.sorted { $0.bytes == $1.bytes ? $0.id < $1.id : $0.bytes > $1.bytes }
+        case .name: liste.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .neu: liste.sorted { $0.datum > $1.datum }
+        case .alt: liste.sorted { $0.datum < $1.datum }
+        }
+    }
 }
 
 struct UmzugFehler: LocalizedError {

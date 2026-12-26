@@ -62,7 +62,7 @@ def ram_messen():
             if z.endswith("/Umzug.app/Umzug"): n = int(z.split()[0]) // 1024; ram["anfang"] = ram["anfang"] or n; ram["max"] = max(ram["max"], n)
         time.sleep(0.4)
 def riesig(ort):
-    da = [p for p in dateien(ort + "/Vom iPhone/Videos") if "Riesig" in p]
+    da = [p for p in dateien(ort + "/Vom iPhone") if "Riesig" in p]
     print("    Arbeitsspeicher der App höchstens", ram["max"], "MB, am Anfang", ram["anfang"], "MB")
     if not da: return "Riesig.mov fehlt"
     if summe(da[0]) != gross_summe: return "Riesig.mov ist nicht bitgleich"
@@ -103,7 +103,7 @@ auftraege = {
     "stick-pruefen": lambda _: pruefe("/Volumes/STICK", len(original)),
     "ordner-noch-da": lambda _: "ok" if os.path.exists(U + "/ordner/Unterordner/Projektdatei.mov") else "Datei weg, obwohl abgelehnt",
     "ordner-leer": lambda _: ("Datei noch da" if os.path.exists(U + "/ordner/Unterordner/Projektdatei.mov") else "kleine Datei auch weg" if not os.path.exists(U + "/ordner/klein.txt")
-                              else "ok" if projekt in {summe(p) for p in dateien("/Volumes/STICK/Vom iPhone/Dateien")} else "Projektdatei nicht am Stick"),
+                              else "ok" if projekt in {summe(p) for p in dateien("/Volumes/STICK/Vom iPhone")} else "Projektdatei nicht am Stick"),
     "stick-raus": lambda _: "ok" if sh("hdiutil", "detach", "-force", "/Volumes/STICK").returncode == 0 else "Stick geht nicht raus",
     "stick-rein": lambda _: "ok" if sh("hdiutil", "attach", U + "/STICK.sparseimage").returncode == 0 else "Stick geht nicht rein",
     "keine-reste": lambda _: "halbe Datei liegt herum" if [x for w, _, n in os.walk("/Volumes/STICK/Vom iPhone") for x in n if x.endswith(".umzug")] else "ok",

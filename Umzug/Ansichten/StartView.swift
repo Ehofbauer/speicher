@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum Seite: Hashable { case art(Art), alle, auswahl, verlauf }
+enum Seite: Hashable { case art(Art), alle, auswahl, verlauf, umzug(String) }
 
 /// Ein laufender Umzug als eigene Vollbildseite.
 struct Umzugsblatt: Identifiable {
@@ -67,6 +67,7 @@ struct StartView: View {
             .background(Farbe.papier)
             .foregroundStyle(Farbe.tinte)
             .toolbar(.hidden, for: .navigationBar)
+            .onChange(of: weg) { _, neu in if !neu.contains(.auswahl) { lager.vorschlagVerwerfen() } }
             .navigationDestination(for: Seite.self) { ListenView(seite: $0, rueber: starten) }
             .safeAreaInset(edge: .bottom, spacing: 0) { Auswahlleiste { weg.append(.auswahl) } rueber: { starten() } }
             .refreshable { lager.suchen(); try? await Task.sleep(for: .seconds(0.6)) }
@@ -180,7 +181,8 @@ struct StartView: View {
         case "dateien": weg = [.art(.datei)]
         case "info": infoOffen = true
         case "verlauf":
-            for (i, s) in lager.alle.prefix(7).enumerated() { lager.merken(s, ziel: i % 3 == 0 ? "Computer übers Kabel, Vom iPhone/\(s.art.name)" : "SANDISK, Vom iPhone/\(s.art.name)/\(s.name)") }
+            let erster = UUID(), zweiter = UUID()
+            for (i, s) in lager.alle.prefix(7).enumerated() { lager.merken(s, ziel: i > 4 ? "Computer, Vom iPhone" : "SANDISK, Vom iPhone", umzug: i > 4 ? zweiter : erster, computer: i > 4) }
             weg = [.verlauf]
         default:
             let lauf = Lauf(vier, lager)

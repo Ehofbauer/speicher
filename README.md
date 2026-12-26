@@ -6,7 +6,7 @@ Braucht iOS 17 oder neuer. Zum Bauen Xcode 16 oder neuer.
 
 ## Aufs iPhone bringen
 
-`ipa-bauen.command` am Mac doppelklicken. Danach liegen `Umzug.ipa` und `Umzug-Mac.zip` daneben. Die IPA kann zum Beispiel mit AltStore oder Sideloadly aufgespielt werden. Fertige Versionen liegen unter „Releases“.
+`ipa-bauen.command` am Mac doppelklicken. Danach liegen `Umzug.ipa` und `Umzug-Mac.dmg` daneben. Die IPA kann zum Beispiel mit AltStore oder Sideloadly aufgespielt werden. Fertige Versionen liegen unter „Releases“.
 
 ## Wie eine Datei umzieht
 
@@ -22,4 +22,9 @@ Beim Laden im Browser gibt es keine Prüfsumme. Dort muss man selbst bestätigen
 - `Umzug/Ansichten`: alle Seiten
 - `UmzugMac`: der Helfer am Mac, holt die Dateien übers Kabel
 - `UmzugWindows`: dasselbe für Windows, braucht „Apple-Geräte“ oder iTunes
-- `Test/pruefen.py`: Prüfstand mit virtuellen USB-Sticks und nachgestelltem Kabel, läuft bei GitHub auf dem Zweig `pruefung`
+- `Test/Linux/bauen.sh`: prüft den Kern der App ohne Mac und ohne GitHub-Minuten
+- `Test/pruefen.py`: großer Prüfstand mit iPhone-Simulator, braucht einen Mac mit Xcode (auf GitHub kostet er viele Minuten)
+
+## Neue Version
+
+Version in Xcode erhöhen, `Neu.md` anpassen und mit `[release]` in der Commit-Nachricht auf `main` hochladen. GitHub baut dann einmal und legt IPA, DMG und EXE in einen Release-Entwurf.

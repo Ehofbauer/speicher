@@ -13,6 +13,9 @@ struct Angebot: Decodable, Identifiable {
 
 /// Holt Dateien vom iPhone, prüft sie und meldet dem iPhone die Prüfsumme zurück.
 struct Empfang {
+    /// Alles landet in diesem einen Ordner, nur unbearbeitete Originale bekommen einen Unterordner.
+    static let ordner = "Vom iPhone"
+
     let leitung: () throws -> Leitung
     let code: String
 
@@ -51,7 +54,8 @@ struct Empfang {
 
     /// Lädt eine Datei. Erst wenn die Kopie auf der Platte stimmt, bekommt sie ihren Namen.
     func holen(_ a: Angebot, nach wurzel: URL, abgebrochen: () -> Bool, fortschritt: (Int) -> Void) throws -> URL {
-        let ordner = wurzel.appendingPathComponent("Vom iPhone/\(a.ordner)", isDirectory: true)
+        var ordner = wurzel.appendingPathComponent(Self.ordner, isDirectory: true)
+        if !a.ordner.isEmpty { ordner.appendPathComponent(a.ordner.replacingOccurrences(of: "/", with: "-"), isDirectory: true) }
         try FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)
         let halb = ordner.appendingPathComponent(".\(UUID().uuidString).umzug")
         do {
@@ -107,6 +111,12 @@ struct Empfang {
             if ns.domain == NSCocoaErrorDomain, ns.code == NSFileWriteOutOfSpaceError { throw Fehler("Hier ist kein Platz mehr frei.") }
             throw error
         }
+    }
+
+    /// Standbild als JPEG. Nil, wenn es keines gibt.
+    func bild(_ a: Angebot, kante: Int) -> Data? {
+        guard let l = try? leitung() else { return nil }
+        return try? Self.text(l, "GET", "/\(code)/bild/\(a.n)/\(kante)")
     }
 
     func fehlerMelden(_ a: Angebot, _ text: String) {

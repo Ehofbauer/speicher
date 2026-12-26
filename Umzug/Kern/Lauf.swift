@@ -14,7 +14,13 @@ final class Lauf {
     private(set) var stand: [String: Stand] = [:]
     private(set) var kopiert: Int64 = 0
     private(set) var zielname = ""
-    private(set) var pfad = ""
+    private let kennung = UUID()
+    /// Wie viele Dateien ein Stück im Hauptordner und bei den Originalen ergibt.
+    private var zahlen: [String: (haupt: Int, originale: Int)] = [:]
+    @ObservationIgnored private var mengen: [String: Int64] = [:]
+    var mitOriginalen = UserDefaults.standard.object(forKey: "originaleMit") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(mitOriginalen, forKey: "originaleMit") }
+    }
     private(set) var befreit: Int64 = 0
     private(set) var uebrig = 0
     private(set) var loescht = false
@@ -38,6 +44,11 @@ final class Lauf {
 
     var bytes: Int64 { stuecke.reduce(0) { $0 + $1.bytes } }
     var anteil: Double { bytes > 0 ? min(1, Double(kopiert) / Double(bytes)) : 0 }
+    var bearbeitete: Int { stuecke.filter(\.bearbeitet).count }
+    /// So viele Dateien müssen drüben liegen. Damit kann man selbst nachzählen.
+    var dateienDrueben: (haupt: Int, originale: Int) {
+        drueben.reduce((0, 0)) { ($0.0 + (zahlen[$1.id]?.haupt ?? 1), $0.1 + (zahlen[$1.id]?.originale ?? 0)) }
+    }
     var drueben: [Stueck] { stuecke.filter { stand[$0.id] == .drueben } }
     /// Im Browser geladen, aber ohne Prüfsumme.
     var geladen: [Stueck] { stuecke.filter { stand[$0.id] == .geladen } }
@@ -45,12 +56,14 @@ final class Lauf {
         stuecke.compactMap { s in if case .fehler(let text) = stand[s.id] { (s, text) } else { nil } }
     }
 
-    static func teile(_ s: Stueck) throws -> [Teil] {
-        switch s.ort {
-        case .mediathek: try Mediathek.teile(s)
+    private func teile(_ s: Stueck) throws -> [Teil] {
+        let teile: [Teil] = switch s.ort {
+        case .mediathek: try Mediathek.teile(s, mitOriginalen: mitOriginalen)
         case .datei(let url): [Ordnerlager.teil(s, url)]
         case .beispiel: [Beispiel.teil(s)]
         }
+        zahlen[s.id] = (teile.filter { !$0.istOriginal }.count, teile.filter(\.istOriginal).count)
+        return teile
     }
 
     private func wachBleiben(_ an: Bool) {
@@ -96,17 +109,14 @@ final class Lauf {
                 let zaehler = Zaehler { neu in Task { @MainActor in if self.stand[s.id] == .laeuft { self.kopiert = min(vorher + neu, vorher + s.bytes) } } }
                 defer { zaehler.schluss() }
                 do {
-                    var ort: URL?
-                    for teil in try Self.teile(s) {
-                        let url = try await Task.detached(priority: .userInitiated) {
-                            try await ziel.kopieren(teil, art: s.art, abgebrochen: { stopp.istAn }) { zaehler.dazu($0) }
+                    for teil in try teile(s) {
+                        _ = try await Task.detached(priority: .userInitiated) {
+                            try await ziel.kopieren(teil, abgebrochen: { stopp.istAn }) { zaehler.dazu($0) }
                         }.value
-                        ort = ort ?? url
                     }
                     kopiert = vorher + s.bytes
-                    pfad = "Vom iPhone/\(s.art.name)"
                     stand[s.id] = .drueben
-                    lager.merken(s, ziel: "\(ziel.name), \(pfad)/\(ort?.lastPathComponent ?? s.name)")
+                    lager.merken(s, ziel: "\(ziel.name), \(Zielordner.haupt)", umzug: kennung, computer: false)
                 } catch is CancellationError {
                     kopiert = vorher
                     stand[s.id] = .fehler("Abgebrochen")
@@ -132,6 +142,7 @@ final class Lauf {
     /// Noch einmal für alles, was nicht geklappt hat.
     func nochEinmal() {
         for s in stuecke where stand[s.id] != .drueben { stand[s.id] = .wartet }
+        mengen = Dictionary(uniqueKeysWithValues: drueben.map { ($0.id, $0.bytes) })
         kopiert = drueben.reduce(0) { $0 + $1.bytes }
         schritt = .ziel
     }
@@ -142,12 +153,16 @@ final class Lauf {
         do {
             var angebote: [Dienst.Angebot] = []
             for s in stuecke where stand[s.id] != .drueben {
-                let teile = try Self.teile(s)
+                let teile = try teile(s)
                 teileOffen[s.id] = teile.count
-                for t in teile { angebote.append(.init(stueck: s.id, ordner: s.art.name, teil: t)) }
+                for t in teile { angebote.append(.init(stueck: s.id, ordner: t.istOriginal ? Zielordner.originale : "", teil: t)) }
             }
             // Über die Hauptschlange, damit die Reihenfolge stimmt.
-            let dienst = Dienst(angebote) { [weak self] ereignis in
+            let nachId = Dictionary(uniqueKeysWithValues: stuecke.map { ($0.id, $0) })
+            let dienst = Dienst(angebote, bild: { id, kante in
+                guard let s = nachId[id] else { return nil }
+                return await Lager.vorschaubild(s, kante: kante)
+            }) { [weak self] ereignis in
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.verarbeiten(ereignis) } }
             }
             try dienst.starten()
@@ -166,6 +181,11 @@ final class Lauf {
         wachBleiben(false)
     }
 
+    /// Was nicht mitkommt (Standbilder, abgewählte Originale), zählt mit dem fertigen Stück als erledigt.
+    private func zusammenzaehlen() {
+        kopiert = min(bytes, stuecke.reduce(0) { $0 + min($1.bytes, max(0, mengen[$1.id] ?? 0)) })
+    }
+
     private func verarbeiten(_ ereignis: Dienst.Ereignis) {
         guard schritt == .computer else { return }
         switch ereignis {
@@ -175,16 +195,20 @@ final class Lauf {
         case .menge(let id, let neu):
             if stand[id] == .wartet { stand[id] = .laeuft }
             if case .fehler = stand[id] { stand[id] = .laeuft }
-            kopiert = min(bytes, kopiert + neu)
+            mengen[id, default: 0] += neu
+            zusammenzaehlen()
         case .zurueck(let id, let menge):
-            kopiert = max(0, kopiert - menge)
+            mengen[id, default: 0] -= menge
+            zusammenzaehlen()
             if stand[id] == .laeuft { stand[id] = .wartet }
         case .fertig(let id, let geprueft):
             guard stand[id] != .drueben, stand[id] != .geladen else { break }
             teileOffen[id, default: 1] -= 1
             if teileOffen[id, default: 0] <= 0, let s = stuecke.first(where: { $0.id == id }) {
                 stand[id] = geprueft ? .drueben : .geladen
-                if geprueft { lager.merken(s, ziel: verbindung == .kabel ? "Computer übers Kabel, Vom iPhone/\(s.art.name)" : "Computer, Vom iPhone/\(s.art.name)") }
+                mengen[id] = s.bytes
+                zusammenzaehlen()
+                if geprueft { lager.merken(s, ziel: "Computer, \(Zielordner.haupt)", umzug: kennung, computer: true) }
             }
         case .gescheitert(let id, let text):
             stand[id] = .fehler(text)
@@ -208,7 +232,7 @@ final class Lauf {
     func geladenBestaetigen() {
         for s in geladen {
             stand[s.id] = .drueben
-            lager.merken(s, ziel: "Computer, Ordner Downloads")
+            lager.merken(s, ziel: "Computer, Downloads", umzug: kennung, computer: true)
         }
     }
 
@@ -238,7 +262,6 @@ final class Lauf {
     /// Für Fotos: springt direkt in einen Zustand.
     func zeigen(_ bild: String) {
         zielname = "SANDISK"
-        pfad = "Vom iPhone/Videos"
         switch bild {
         case "laeuft":
             for (i, s) in stuecke.enumerated() { stand[s.id] = i < 1 ? .drueben : i == 1 ? .laeuft : .wartet }

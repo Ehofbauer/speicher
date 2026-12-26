@@ -8,7 +8,7 @@ main{max-width:640px;margin:0 auto;padding:48px 20px}h1{font-size:40px;line-heig
 button{font:inherit;font-weight:700;min-height:54px;padding:0 26px;border:0;border-radius:18px;background:var(--blau);color:#fff;cursor:pointer}
 button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid var(--tinte);outline-offset:3px}
 ul{list-style:none;margin:28px 0 0;padding:4px 18px;background:var(--karte);border-radius:22px}li:first-child{border:0!important}li{display:flex;gap:14px;align-items:baseline;padding:13px 0;border-top:1px solid var(--linie)}
-li a{color:inherit;overflow-wrap:anywhere;flex:1}li b{font-variant-numeric:tabular-nums;white-space:nowrap}li i{font-style:normal;color:var(--gut);font-weight:700;white-space:nowrap}
+li{align-items:center}li img{width:52px;height:52px;border-radius:11px;object-fit:cover;background:var(--linie);flex:none}li a{color:inherit;overflow-wrap:anywhere;flex:1}li b{font-variant-numeric:tabular-nums;white-space:nowrap}li i{font-style:normal;color:var(--gut);font-weight:700;white-space:nowrap}
 </style></head><body><main>
 <h1 id="t">Lädt …</h1><p id="u" aria-live="polite"></p><button id="k" hidden>Alle laden</button><ul id="l"></ul>
 </main><script>
@@ -19,7 +19,7 @@ function malen(){const rest=d.filter(x=>!x.stand).length,g=d.reduce((s,x)=>s+x.b
 $('t').textContent=rest?(d.length==1?'1 Datei':d.length+' Dateien')+' vom iPhone, '+gr(g):'Alles geladen';
 $('u').textContent=!rest?'Schau kurz in deinen Downloads nach, ob alles da ist, und mach dann am iPhone weiter.':an?`Noch ${rest}. Lass die App am iPhone offen.`:'Fragt der Browser, ob er mehrere Dateien laden darf, sag Ja. Lass die App am iPhone offen.';
 $('k').hidden=!rest;$('k').disabled=an;$('k').textContent=an?'Wird geladen …':'Alle laden';
-$('l').replaceChildren(...d.map(x=>{const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('b'),i=document.createElement('i');a.href=`/${code}/datei/${x.n}`;a.download='';a.textContent=x.name;b.textContent=gr(x.bytes);i.textContent=x.stand?'Geladen':'';li.append(a,b,i);return li}))}
+$('l').replaceChildren(...d.map(x=>{const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('b'),i=document.createElement('i');a.href=`/${code}/datei/${x.n}`;a.download='';a.textContent=x.name;b.textContent=gr(x.bytes);i.textContent=x.stand?'Geladen':'';const g=new Image();g.loading='lazy';g.alt='';g.src=`/${code}/bild/${x.n}/160`;g.onerror=()=>{g.onerror=null;g.src='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='};li.append(g,a,b,i);return li}))}
 async function schauen(){try{const neu=(await(await fetch(`/${code}/liste`)).json()).dateien;const anders=JSON.stringify(neu)!=JSON.stringify(d);d=neu;
 if(an){const x=d.find(x=>!x.stand);if(!x)an=false;else if(x.n!==dran){dran=x.n;laden(x.n)}}if(anders)malen()}
 catch{if(d.some(x=>!x.stand)){$('t').textContent='Das iPhone ist nicht erreichbar';$('u').textContent='Öffne dort Umzug und geh wieder auf „Auf den Computer“.'}else malen()}setTimeout(schauen,1200)}

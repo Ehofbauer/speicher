@@ -1,5 +1,6 @@
 import Foundation
 import Photos
+import UIKit
 
 /// Alles, was direkt mit der Fotos-App zu tun hat.
 enum Mediathek {
@@ -60,22 +61,41 @@ enum Mediathek {
             asset.mediaSubtypes.contains(.photoScreenshot) ? .screenshot : .foto
         }
         return Stueck(id: asset.localIdentifier, art: art, name: name, bytes: teile.reduce(0) { $0 + (bytes($1) ?? 0) },
-                      datum: asset.creationDate ?? .distantPast, dauer: asset.duration, ort: .mediathek)
+                      datum: asset.creationDate ?? .distantPast, dauer: asset.duration,
+                      bearbeitet: Rolle.verteilen(teile.map(\.type), video: asset.mediaType == .video).contains(.original), ort: .mediathek)
     }
 
     static func asset(_ id: String) -> PHAsset? {
         PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
     }
 
-    static func teile(_ stueck: Stueck) throws -> [Teil] {
+    /// Was mit einem Bestandteil passiert.
+    enum Rolle {
+        /// So sieht man es am iPhone.
+        case fassung
+        /// Der Stand vor dem Bearbeiten.
+        case original
+        /// Nur ein Standbild, das iOS für die eigene Anzeige anlegt.
+        case weglassen
+
+        static func verteilen(_ arten: [PHAssetResourceType], video: Bool) -> [Rolle] {
+            let hatFassung = arten.contains(video ? .fullSizeVideo : .fullSizePhoto)
+            return arten.map { art in
+                if video, art == .fullSizePhoto { return .weglassen }
+                return !hatFassung || bearbeitet.contains(art) ? .fassung : .original
+            }
+        }
+    }
+
+    static func teile(_ stueck: Stueck, mitOriginalen: Bool) throws -> [Teil] {
         guard let asset = asset(stueck.id) else { throw UmzugFehler("Nicht mehr in der Mediathek") }
         let quellen = quellen(asset)
         guard !quellen.isEmpty else { throw UmzugFehler("Lässt sich nicht lesen") }
         let stamm = (stueck.name as NSString).deletingPathExtension
-        return quellen.map { quelle in
+        return zip(quellen, Rolle.verteilen(quellen.map(\.type), video: asset.mediaType == .video)).compactMap { quelle, rolle in
+            guard rolle == .fassung || (rolle == .original && mitOriginalen) else { return nil }
             let endung = (quelle.originalFilename as NSString).pathExtension
-            let name = bearbeitet.contains(quelle.type) ? "\(stamm) bearbeitet.\(endung)" : "\(stamm).\(endung)"
-            return Teil(name: name, bytes: bytes(quelle), datum: stueck.datum) { try await lesen(quelle, $0) }
+            return Teil(name: "\(stamm).\(endung)", bytes: bytes(quelle), datum: stueck.datum, istOriginal: rolle == .original) { try await lesen(quelle, $0) }
         }
     }
 
@@ -91,6 +111,21 @@ enum Mediathek {
                 einmal.los { if let fehler { weiter.resume(throwing: fehler) } else { weiter.resume() } }
             }
             einmal.danach { PHAssetResourceManager.default().cancelDataRequest(nummer) }
+        }
+    }
+
+    /// Kleines oder großes Standbild als JPEG, für den Computer und den Verlauf.
+    static func vorschaubild(_ id: String, kante: CGFloat) async -> Data? {
+        guard let asset = asset(id) else { return nil }
+        let wahl = PHImageRequestOptions()
+        wahl.deliveryMode = .highQualityFormat
+        wahl.resizeMode = .fast
+        wahl.isNetworkAccessAllowed = false
+        let einmal = Einmal()
+        return await withCheckedContinuation { (weiter: CheckedContinuation<Data?, Never>) in
+            PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: kante, height: kante), contentMode: .aspectFill, options: wahl) { bild, _ in
+                einmal.los { weiter.resume(returning: bild?.jpegData(compressionQuality: 0.8)) }
+            }
         }
     }
 

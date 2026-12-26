@@ -17,19 +17,24 @@ final class Lager {
     private(set) var nurCloud = 0
     private(set) var ordner: [Ordner] = Ordnerlager.laden()
     private(set) var verlauf: [Eintrag] = Verlaufsdatei.laden()
-    var auswahl: Set<String> = [] { didSet { if auswahl.isEmpty { zuWenig = false } } }
+    var auswahl: Set<String> = [] { didSet { if auswahl.isEmpty { zuWenig = false; vorDemVorschlag = nil } } }
     /// Der Vorschlag hat den Wunsch nicht erreicht.
     private(set) var zuWenig = false
+    /// Was ausgewählt war, bevor ein Vorschlag geöffnet wurde. Nil heißt: gerade kein Vorschlag offen.
+    @ObservationIgnored private var vorDemVorschlag: Set<String>?
 
     @ObservationIgnored private var medien: [Stueck] = []
     @ObservationIgnored private var dateien: [Stueck] = []
     @ObservationIgnored private var suche: Task<Void, Never>?
     @ObservationIgnored private var letzteSuche = Date.distantPast
     let istBeispiel = Beispiel.an
+    var reihung = Reihung(rawValue: UserDefaults.standard.string(forKey: "reihung") ?? "") ?? .groesse {
+        didSet { UserDefaults.standard.set(reihung.rawValue, forKey: "reihung") }
+    }
 
     init() { platzMessen() }
 
-    var gewaehlt: [Stueck] { auswahl.isEmpty ? [] : alle.filter { auswahl.contains($0.id) } }
+    var gewaehlt: [Stueck] { auswahl.isEmpty ? [] : reihung.sortieren(alle.filter { auswahl.contains($0.id) }) }
     var darfLesen: Bool { zugriff == .authorized || zugriff == .limited }
     var beweglich: Int64 { summen.values.reduce(0, +) }
     /// Schon drüben, aber noch am iPhone.
@@ -113,8 +118,18 @@ final class Lager {
             neu.insert(s.id)
             summe += s.bytes
         }
+        let vorher = vorDemVorschlag ?? auswahl
         auswahl = neu
+        vorDemVorschlag = neu.isEmpty ? nil : vorher
         zuWenig = summe < wunsch
+    }
+
+    /// Zurück aus einem Vorschlag, ohne ihn zu verwenden: Die Auswahl ist wieder wie vorher.
+    func vorschlagVerwerfen() {
+        guard let vorher = vorDemVorschlag else { return }
+        vorDemVorschlag = nil
+        auswahl = vorher
+        zuWenig = false
     }
 
     func umschalten(_ s: Stueck) {
@@ -135,14 +150,28 @@ final class Lager {
         suchen()
     }
 
-    func merken(_ s: Stueck, ziel: String) {
+    func merken(_ s: Stueck, ziel: String, umzug: UUID, computer: Bool) {
         verlauf.removeAll { $0.stueck == s.id && !$0.geloescht }
-        verlauf.insert(Eintrag(stueck: s.id, name: s.name, art: s.art, bytes: s.bytes, datum: s.datum, ziel: ziel), at: 0)
+        let neu = Eintrag(stueck: s.id, name: s.name, art: s.art, bytes: s.bytes, datum: s.datum, ziel: ziel, umzug: umzug, computer: computer, dauer: s.dauer)
+        verlauf.insert(neu, at: 0)
         Verlaufsdatei.sichern(verlauf)
+        Task.detached(priority: .utility) {
+            if let bild = await Self.vorschaubild(s, kante: 220) { Verlaufsdatei.bildSichern(neu.id, bild) }
+        }
+    }
+
+    nonisolated static func vorschaubild(_ s: Stueck, kante: CGFloat) async -> Data? {
+        switch s.ort {
+        case .mediathek: await Mediathek.vorschaubild(s.id, kante: kante)
+        case .datei(let url): await Ordnerlager.vorschaubild(url, kante: kante)
+        case .beispiel: nil
+        }
     }
 
     func verlaufLeeren() {
-        verlauf.removeAll { eintrag in !wartend.contains { $0.id == eintrag.id } }
+        let bleiben = Set(wartend.map(\.id))
+        verlauf.removeAll { !bleiben.contains($0.id) }
+        Verlaufsdatei.bilderAufraeumen(verlauf)
         Verlaufsdatei.sichern(verlauf)
     }
 

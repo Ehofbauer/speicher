@@ -157,6 +157,9 @@ namespace Umzug
         [DataContract] class Hallo { [DataMember] public string app = null; [DataMember] public string code = null; }
         [DataContract] class Liste { [DataMember] public List<Angebot> dateien = null; }
 
+        /// Alles landet in diesem einen Ordner, nur unbearbeitete Originale bekommen einen Unterordner.
+        public const string Ordner = "Vom iPhone";
+
         readonly Func<Leitung> leitung;
         public readonly string Code;
 
@@ -201,7 +204,8 @@ namespace Umzug
         /// Lädt eine Datei. Erst wenn die Kopie auf der Platte stimmt, bekommt sie ihren Namen.
         public string Holen(Angebot a, string wurzel, CancellationToken stopp, Action<int> fortschritt)
         {
-            var ordner = Path.Combine(wurzel, "Vom iPhone", Sicher(a.ordner));
+            var ordner = Path.Combine(wurzel, Ordner);
+            if (!string.IsNullOrEmpty(a.ordner)) ordner = Path.Combine(ordner, Sicher(a.ordner));
             Directory.CreateDirectory(ordner);
             var halb = Path.Combine(ordner, "~" + Guid.NewGuid().ToString("N") + ".umzug");
             string fertig = null;
@@ -252,6 +256,12 @@ namespace Umzug
                 if (e is IOException && nummer == 223) throw new Fehler("Die Datei ist zu groß für dieses Laufwerk (FAT32 nimmt höchstens 4 GB).");
                 throw;
             }
+        }
+
+        /// Standbild als JPEG. Null, wenn es keines gibt.
+        public byte[] Bild(Angebot a, int kante)
+        {
+            try { return Text(leitung, "GET", "/" + Code + "/bild/" + a.n + "/" + kante); } catch (Exception) { return null; }
         }
 
         public void FehlerMelden(Angebot a, string text)

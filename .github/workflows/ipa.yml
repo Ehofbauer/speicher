@@ -1,39 +1,50 @@
-name: IPA bauen
+name: Release vorbereiten
+# Baut einmal alles und legt es in einen Release-Entwurf. Läuft nur auf Knopfdruck oder mit „[release]“ in der Nachricht, damit keine Minuten verpuffen.
 on:
   push:
     branches: [main]
-  release:
-    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   windows:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - run: dotnet build UmzugWindows -c Release --nologo -o aus
+      - run: dotnet build UmzugWindows -c Release --nologo -v q -o aus
+      - name: Startet das Programm?
+        shell: pwsh
+        run: |
+          mkdir fertig | Out-Null; Copy-Item aus/Umzug.exe fertig/Umzug-Windows.exe
+          $p = Start-Process aus/Umzug.exe -ArgumentList "--bild","bereit" -PassThru; Start-Sleep 5
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $s.Width,$s.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd/fertig/fenster.png")
+          if ($p.HasExited) { exit 1 }; Stop-Process $p
       - uses: actions/upload-artifact@v4
-        with: { name: windows, path: aus/Umzug.exe }
-  ipa:
+        with: { name: windows, path: fertig }
+  release:
     needs: windows
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: windows }
       - run: ./ipa-bauen.command
-      - run: lipo -archs build/Build/Products/Release/Umzug.app/Contents/MacOS/Umzug; codesign -dv build/Build/Products/Release/Umzug.app
-      - name: Auf den Zweig „ipa“ legen
-        if: github.ref == 'refs/heads/main'
+      - name: In den Release-Entwurf legen
         run: |
-          mkdir /tmp/ipa && cp Umzug.ipa Umzug-Mac.zip Umzug.exe /tmp/ipa/ && cd /tmp/ipa && git init -q -b ipa && git add -f . \
+          V="v$(sed -n 's/.*MARKETING_VERSION = \(.*\);/\1/p' Umzug.xcodeproj/project.pbxproj | head -1)"
+          if gh release view "$V" --json isDraft -q .isDraft 2>/dev/null | grep -q false; then echo "$V ist schon veröffentlicht, erst die Version erhöhen"; exit 1; fi
+          gh release view "$V" > /dev/null 2>&1 || gh release create "$V" --draft --title "Umzug ${V#v}" --notes-file Neu.md --target "$GITHUB_SHA"
+          gh release edit "$V" --draft --notes-file Neu.md --target "$GITHUB_SHA"
+          gh release upload "$V" Umzug.ipa Umzug-Mac.dmg Umzug-Windows.exe --clobber
+      - name: Auf den Zweig „ipa“ legen
+        run: |
+          mkdir /tmp/ipa && cp Umzug.ipa Umzug-Mac.dmg Umzug-Windows.exe fenster.png /tmp/ipa/ && cd /tmp/ipa && git init -q -b ipa && git add -f . \
             && git -c user.name=ipa -c user.email=ipa@localhost commit -qm "IPA von ${GITHUB_SHA:0:7}" \
             && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ipa
-      - name: Ans Release hängen
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" Umzug.ipa Umzug-Mac.zip "Umzug.exe#Umzug für Windows" --clobber

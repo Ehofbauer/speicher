@@ -20,6 +20,7 @@ enum Beispiel {
         var alle = gross.enumerated().map { i, g in
             Stueck(id: "b\(i)", art: g.0, name: g.1, bytes: g.2, datum: .now.addingTimeInterval(-Double(g.4) * 86_400), dauer: g.3, ort: .beispiel(i))
         }
+        alle[2].bearbeitet = true
         for i in 0..<900 {
             let art: Art = i % 5 == 0 ? .screenshot : (i % 23 == 0 ? .video : .foto)
             let bytes = Int64(art == .screenshot ? 2_400_000 + i * 7_000 : art == .video ? 90_000_000 + i * 140_000 : 21_000_000 - i * 9_000)

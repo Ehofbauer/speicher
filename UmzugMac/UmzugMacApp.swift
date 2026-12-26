@@ -36,9 +36,9 @@ struct UmzugMacApp: App {
 
     var body: some Scene {
         Window("Umzug", id: "umzug") {
-            HelferView().environmentObject(helfer).frame(minWidth: 460, minHeight: 520)
+            HelferView().environmentObject(helfer).frame(minWidth: 460, minHeight: 600)
         }
-        .defaultSize(width: 500, height: 600)
+        .defaultSize(width: 540, height: 760)
         .windowResizability(.contentMinSize)
     }
 }
@@ -53,6 +53,10 @@ final class Helfer: ObservableObject {
     @Published var stand: [Int: Stand] = [:]
     @Published var geladen: Int64 = 0
     @Published var hinweis: String?
+    @Published var bilder: [Int: NSImage] = [:]
+    @Published var gross: GrossesBild?
+    @Published var sticks: [URL] = []
+    private var orte: [Int: URL] = [:]
     @Published var ziel: URL {
         didSet { UserDefaults.standard.set(ziel.path, forKey: "ziel") }
     }
@@ -81,6 +85,7 @@ final class Helfer: ObservableObject {
 
     private func schauen() async {
         guard lage != .laedt else { return }
+        sticksSuchen()
         let gefunden = await Task.detached { () -> (Lage, Empfang?, [Angebot]) in
             guard let geraet = try? Kabel.geraete().first else { return (.keins, nil, []) }
             guard let e = try? Empfang.anklopfen({
@@ -93,13 +98,50 @@ final class Helfer: ObservableObject {
         if gefunden.0 == .bereit {
             // Neuer Code heißt: am iPhone wurde neu gestartet.
             if empfang?.code != gefunden.1?.code || lage != .fertig {
-                if empfang?.code != gefunden.1?.code { stand = [:]; geladen = 0 }
+                let neu = empfang?.code != gefunden.1?.code
+                if neu { stand = [:]; geladen = 0; orte = [:]; bilder = [:] }
                 empfang = gefunden.1
                 angebote = gefunden.2
+                if neu, let e = gefunden.1 { bilderLaden(e, gefunden.2) }
                 lage = .bereit
             }
         } else if lage != .fertig || gefunden.0 == .keins { lage = gefunden.0 }
     }
+
+    struct GrossesBild: Identifiable { let id = UUID(); let name: String; let bild: NSImage }
+
+    /// Holt die kleinen Bilder nacheinander, damit das Kabel frei bleibt.
+    private func bilderLaden(_ e: Empfang, _ alle: [Angebot]) {
+        Task {
+            for a in alle {
+                guard empfang?.code == e.code else { return }
+                if let d = await Task.detached(operation: { e.bild(a, kante: 160) }).value, let b = NSImage(data: d), empfang?.code == e.code { bilder[a.n] = b }
+            }
+        }
+    }
+
+    /// Schon da: im normalen Programm öffnen. Noch am iPhone: großes Standbild zeigen.
+    func anschauen(_ a: Angebot) {
+        if let ort = orte[a.n], FileManager.default.fileExists(atPath: ort.path) { NSWorkspace.shared.open(ort); return }
+        guard let e = empfang else { return }
+        Task {
+            if let d = await Task.detached(operation: { e.bild(a, kante: 1400) }).value, let b = NSImage(data: d) { gross = GrossesBild(name: a.name, bild: b) } else {
+                hinweis = "Davon gibt es kein Vorschaubild. Nach dem Holen kannst du es mit einem Klick öffnen."
+            }
+        }
+    }
+
+    private func sticksSuchen() {
+        let felder: [URLResourceKey] = [.volumeIsEjectableKey, .volumeIsRemovableKey, .volumeIsReadOnlyKey, .volumeIsInternalKey]
+        let da = (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: felder, options: [.skipHiddenVolumes]) ?? []).filter {
+            guard let w = try? $0.resourceValues(forKeys: Set(felder)) else { return false }
+            return w.volumeIsReadOnly != true && w.volumeIsInternal != true && (w.volumeIsEjectable == true || w.volumeIsRemovable == true)
+        }
+        if da != sticks { sticks = da }
+    }
+
+    var ordnerDa: Int { angebote.filter { $0.ordner.isEmpty }.count }
+    var originaleDa: Int { angebote.count - ordnerDa }
 
     func holen() {
         guard let empfang else { return }
@@ -121,7 +163,7 @@ final class Helfer: ObservableObject {
                 stand[a.n] = .laeuft
                 let vorher = geladen
                 do {
-                    _ = try await Task.detached(priority: .userInitiated) {
+                    orte[a.n] = try await Task.detached(priority: .userInitiated) {
                         var summe: Int64 = 0
                         var zuletzt = Date.distantPast
                         return try empfang.holen(a, nach: ziel, abgebrochen: { stopp.wert }) { n in
@@ -162,7 +204,7 @@ final class Helfer: ObservableObject {
     }
 
     private func zeigen(_ bild: String) {
-        angebote = [("IMG_4127.MOV", "Videos", 4_830), ("IMG_3988.MOV", "Videos", 3_410), ("RPReplay_Final1764.MP4", "Bildschirmvideos", 2_260), ("Kurzfilm Rohschnitt v3.mov", "Dateien", 1_720)]
+        angebote = [("IMG_4127.MOV", "", 4_830), ("IMG_3988.MOV", "", 3_410), ("RPReplay_Final1764.MP4", "", 2_260), ("Kurzfilm Rohschnitt v3.mov", "", 1_720)]
             .enumerated().map { Angebot(n: $0, name: $1.0, ordner: $1.1, bytes: $1.2 * 1_000_000, zeit: 0, stand: 0) }
         switch bild {
         case "bereit": lage = .bereit

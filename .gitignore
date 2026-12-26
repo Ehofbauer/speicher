@@ -3,6 +3,8 @@ build/
 Payload/
 *.ipa
 *.zip
+*.dmg
+dmg/
 xcuserdata/
 Test/Bedienung/*.xcodeproj
 __pycache__/

@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -57,7 +58,10 @@ namespace Umzug
         readonly StackPanel oben = new StackPanel();
         readonly StackPanel liste = new StackPanel();
         readonly Border listenkarte;
-        readonly Grid unten = new Grid();
+        readonly StackPanel unten = new StackPanel();
+        readonly Dictionary<int, Zeile> zeilen = new Dictionary<int, Zeile>();
+        readonly Dictionary<int, string> orte = new Dictionary<int, string>();
+        List<string> sticks = new List<string>();
         readonly Canvas fahrt = new Canvas { Height = 78, Margin = new Thickness(0, 22, 0, 14) };
         readonly TextBlock menge = Text("", 15, F.Leise);
         readonly DispatcherTimer uhr = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
@@ -66,7 +70,7 @@ namespace Umzug
         public Fenster(string bild)
         {
             Title = "Umzug";
-            Width = 540; Height = 680; MinWidth = 460; MinHeight = 520;
+            Width = 560; Height = Math.Min(820, SystemParameters.WorkArea.Height - 20); MinWidth = 460; MinHeight = 560;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Background = F.Papier; Foreground = F.Tinte;
             FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
@@ -76,7 +80,7 @@ namespace Umzug
             try { ziel = File.Exists(merker) ? File.ReadAllText(merker) : null; } catch (IOException) { }
             if (ziel == null || !Directory.Exists(ziel)) ziel = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
-            listenkarte = new Border { Background = F.Karte, CornerRadius = new CornerRadius(16), Padding = new Thickness(16, 4, 16, 4), VerticalAlignment = VerticalAlignment.Top,
+            listenkarte = new Border { Background = F.Karte, CornerRadius = new CornerRadius(16), Padding = new Thickness(6), VerticalAlignment = VerticalAlignment.Top,
                 Child = new ScrollViewer { Content = liste, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
             var raster = new Grid { Margin = new Thickness(28, 24, 28, 24) };
             foreach (var h in new[] { GridLength.Auto, GridLength.Auto, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) raster.RowDefinitions.Add(new RowDefinition { Height = h });
@@ -122,11 +126,15 @@ namespace Umzug
             {
                 // Neuer Code heißt: am iPhone wurde neu gestartet.
                 if (!neuerCode && lage == Lage.Fertig) return;
-                if (neuerCode) { stand.Clear(); texte.Clear(); geladen = 0; }
+                if (neuerCode) { stand.Clear(); texte.Clear(); orte.Clear(); geladen = 0; }
                 empfang = e; angebote = da; lage = neu;
+                if (neuerCode) { ListeBauen(); BilderLaden(e, da); }
             }
             else if (lage != Lage.Fertig || neu == Lage.Keins) lage = neu;
-            if (lage != vorher || neuerCode) Malen();
+            var jetzt = SticksSuchen();
+            bool andereSticks = !jetzt.SequenceEqual(sticks);
+            sticks = jetzt;
+            if (lage != vorher || neuerCode || andereSticks) Malen();
         }
 
         // --- Holen
@@ -162,7 +170,7 @@ namespace Umzug
                 Malen();
                 try
                 {
-                    await Task.Run(() => empfang.Holen(a, ziel, stopp.Token, n => Interlocked.Add(ref summe, n)));
+                    orte[a.n] = await Task.Run(() => empfang.Holen(a, ziel, stopp.Token, n => Interlocked.Add(ref summe, n)));
                     stand[a.n] = Stand.Da;
                     geladen = vorher + a.bytes;
                 }
@@ -185,7 +193,11 @@ namespace Umzug
         void OrdnerWaehlen()
         {
             var neu = Ordnerdialog.Zeigen(new WindowInteropHelper(this).Handle, ziel);
-            if (neu == null) return;
+            if (neu != null) ZielSetzen(neu);
+        }
+
+        void ZielSetzen(string neu)
+        {
             ziel = neu;
             try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(merker)); File.WriteAllText(merker, ziel); } catch (IOException) { }
             Malen();
@@ -210,8 +222,12 @@ namespace Umzug
                 case Lage.Keins: titel = "Steck dein iPhone an"; unter = "Nimm ein Kabel, entsperr das iPhone und stimm bei „Diesem Computer vertrauen?“ zu."; break;
                 case Lage.AppZu: titel = "iPhone ist angesteckt"; unter = "Öffne dort die App Umzug, wähl aus, was weg soll, und tipp auf „Rüberspielen“ und dann „Auf den Computer“."; break;
                 case Lage.Laedt: titel = "Holt vom iPhone"; unter = "Lass das Kabel stecken und die App am iPhone offen."; break;
-                case Lage.Fertig: titel = "Alles da"; unter = (n == 1 ? "Die Datei ist" : "Alle " + n + " Dateien sind") + " geprüft. Am iPhone kannst du die Originale jetzt löschen."; break;
-                default: titel = n == 1 ? "1 Datei wartet" : n + " Dateien warten"; unter = stand.ContainsValue(Stand.Fehler) ? "Nicht alles hat geklappt. Klick noch einmal auf „Holen“." : "Zusammen " + Groesse(Bytes) + "."; break;
+                case Lage.Fertig:
+                    int originale = angebote.Count(a => !string.IsNullOrEmpty(a.ordner));
+                    titel = "Alles da";
+                    unter = Dateien(n - originale) + " im Ordner „" + Empfang.Ordner + "“" + (originale > 0 ? ", dazu " + originale + " unbearbeitete Originale im Unterordner" : "") + ". Alles geprüft. Klick auf einen Namen, um es anzuschauen.";
+                    break;
+                default: titel = n == 1 ? "1 Datei wartet" : Dateien(n) + " warten"; unter = stand.ContainsValue(Stand.Fehler) ? "Nicht alles hat geklappt. Klick noch einmal auf „Holen“." : "Zusammen " + Groesse(Bytes) + "."; break;
             }
             oben.Children.Clear();
             oben.Children.Add(Text(titel, 34, F.Tinte, FontWeights.Bold));
@@ -219,31 +235,136 @@ namespace Umzug
 
             bool mitListe = lage >= Lage.Bereit;
             listenkarte.Visibility = mitListe ? Visibility.Visible : Visibility.Collapsed;
-            liste.Children.Clear();
-            if (mitListe)
-                foreach (var a in angebote)
-                {
-                    if (liste.Children.Count > 0) liste.Children.Add(new Border { Height = 1, Background = F.Linie });
-                    var zeile = new Grid { Margin = new Thickness(0, 11, 0, 11) };
-                    zeile.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
-                    zeile.ColumnDefinitions.Add(new ColumnDefinition());
-                    zeile.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    zeile.Children.Add(Zeichen(StandVon(a)));
-                    var mitte = new StackPanel(); Grid.SetColumn(mitte, 1);
-                    var name = Text(a.name, 15, F.Tinte); name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; mitte.Children.Add(name);
-                    if (StandVon(a) == Stand.Fehler) mitte.Children.Add(Text(texte[a.n], 13, F.Warnung));
-                    zeile.Children.Add(mitte);
-                    var g = Text(Groesse(a.bytes), 15, F.Tinte, FontWeights.SemiBold); g.Margin = new Thickness(12, 0, 0, 0); Grid.SetColumn(g, 2); zeile.Children.Add(g);
-                    liste.Children.Add(zeile);
-                }
+            if (mitListe && zeilen.Count != angebote.Count) ListeBauen();
+            foreach (var z in zeilen.Values) { string t; z.Setzen(StandVon(z.Angebot), texte.TryGetValue(z.Angebot.n, out t) ? t : null); }
             UntenMalen(mitListe);
             MengeZeigen();
             FahrtZeichnen();
         }
 
+        static string Dateien(int n) { return n == 1 ? "1 Datei" : n + " Dateien"; }
+
+        /// Eine Zeile der Liste mit Bild, Name, Größe und Stand. Ein Klick zeigt die Datei.
+        class Zeile
+        {
+            public readonly Angebot Angebot;
+            public readonly Button Knopf;
+            readonly Image bild = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            readonly System.Windows.Shapes.Path pfeil = new System.Windows.Shapes.Path { Data = Geometry.Parse("M0,0 L11,6.5 L0,13 Z"), Fill = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) };
+            readonly TextBlock fehler = Text("", 13, F.Warnung);
+            readonly Grid zeichen = new Grid { Width = 26, VerticalAlignment = VerticalAlignment.Center };
+            Stand letzter = (Stand)(-1);
+
+            public Zeile(Angebot a, Action klick)
+            {
+                Angebot = a;
+                var zeile = new Grid { Margin = new Thickness(8, 8, 10, 8) };
+                foreach (var w in new[] { new GridLength(52), new GridLength(1, GridUnitType.Star), GridLength.Auto, GridLength.Auto }) zeile.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+                var kachel = new Grid { Width = 52, Height = 52, Clip = new RectangleGeometry(new Rect(0, 0, 52, 52), 11, 11), Background = F.Blau };
+                kachel.Children.Add(bild);
+                bool video = new[] { ".mov", ".mp4", ".m4v" }.Contains(System.IO.Path.GetExtension(a.name).ToLowerInvariant());
+                if (video) { kachel.Children.Add(new Ellipse { Width = 28, Height = 28, Fill = Brushes.Black, Opacity = 0.45 }); kachel.Children.Add(pfeil); }
+                zeile.Children.Add(kachel);
+                var mitte = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 8, 0) }; Grid.SetColumn(mitte, 1);
+                var name = Text(a.name, 15, F.Tinte, FontWeights.SemiBold); name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis; mitte.Children.Add(name);
+                mitte.Children.Add(Text((string.IsNullOrEmpty(a.ordner) ? "" : "Original, ") + new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(a.zeit).ToLocalTime().ToString("d. MMM yyyy"), 13, F.Leise));
+                fehler.Visibility = Visibility.Collapsed; mitte.Children.Add(fehler);
+                zeile.Children.Add(mitte);
+                var g = Text(Groesse(a.bytes), 15, F.Tinte, FontWeights.SemiBold); g.VerticalAlignment = VerticalAlignment.Center; g.Margin = new Thickness(0, 0, 12, 0); Grid.SetColumn(g, 2); zeile.Children.Add(g);
+                Grid.SetColumn(zeichen, 3); zeile.Children.Add(zeichen);
+                Knopf = Flaeche(zeile, klick);
+                AutomationProperties.SetName(Knopf, a.name + ", " + Groesse(a.bytes) + ", anschauen");
+            }
+
+            public void Bild(ImageSource b) { bild.Source = b; }
+
+            public void Setzen(Stand s, string text)
+            {
+                fehler.Text = text ?? ""; fehler.Visibility = s == Stand.Fehler ? Visibility.Visible : Visibility.Collapsed;
+                if (s == letzter) return;
+                letzter = s;
+                zeichen.Children.Clear(); zeichen.Children.Add(Zeichen(s));
+            }
+        }
+
+        void ListeBauen()
+        {
+            liste.Children.Clear(); zeilen.Clear();
+            foreach (var a in angebote)
+            {
+                if (liste.Children.Count > 0) liste.Children.Add(new Border { Height = 1, Background = F.Linie, Margin = new Thickness(74, 0, 10, 0) });
+                var dieses = a;
+                var z = zeilen[a.n] = new Zeile(a, () => Anschauen(dieses));
+                liste.Children.Add(z.Knopf);
+            }
+        }
+
+        static BitmapSource AlsBild(byte[] daten)
+        {
+            if (daten == null) return null;
+            try
+            {
+                var b = new BitmapImage();
+                b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.StreamSource = new MemoryStream(daten); b.EndInit(); b.Freeze();
+                return b;
+            }
+            catch (Exception) { return null; }
+        }
+
+        /// Holt die kleinen Bilder nacheinander, damit das Kabel frei bleibt.
+        async void BilderLaden(Empfang von, List<Angebot> alle)
+        {
+            foreach (var a in alle)
+            {
+                if (empfang != von) return;
+                var b = await Task.Run(() => AlsBild(von.Bild(a, 160)));
+                Zeile z;
+                if (b != null && empfang == von && zeilen.TryGetValue(a.n, out z)) z.Bild(b);
+            }
+        }
+
+        /// Schon da: im normalen Programm öffnen. Noch am iPhone: großes Standbild zeigen.
+        async void Anschauen(Angebot a)
+        {
+            string ort;
+            if (orte.TryGetValue(a.n, out ort) && File.Exists(ort)) { Oeffnen(ort); return; }
+            if (empfang == null) return;
+            var von = empfang;
+            Cursor = Cursors.Wait;
+            var b = await Task.Run(() => AlsBild(von.Bild(a, 1400)));
+            Cursor = null;
+            if (b == null) { Hinweis("Davon gibt es kein Vorschaubild. Nach dem Holen kannst du es mit einem Klick öffnen."); return; }
+            var inhalt = new DockPanel { Margin = new Thickness(20) };
+            var text = Text("Standbild vom iPhone. Sobald die Datei geholt ist, öffnet sie ein Klick auf den Namen.", 14, F.Leise); text.Margin = new Thickness(0, 14, 0, 0); DockPanel.SetDock(text, Dock.Bottom);
+            inhalt.Children.Add(text); inhalt.Children.Add(new Image { Source = b, Stretch = Stretch.Uniform });
+            var w = new Window { Owner = this, Title = a.name, Width = 640, Height = 760, Background = F.Papier, FontFamily = FontFamily, Content = inhalt, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Icon = Icon };
+            w.KeyDown += (s, e) => { if (e.Key == Key.Escape) w.Close(); };
+            w.Show();
+        }
+
+        // --- Speicherort
+
+        static List<string> SticksSuchen()
+        {
+            try { return DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Removable && d.IsReady).Select(d => d.Name).ToList(); } catch (Exception) { return new List<string>(); }
+        }
+
+        /// „E:\“ wird zu „USB-Stick SANDISK (E:)“.
+        static string Ortsname(string pfad)
+        {
+            try
+            {
+                var d = new DriveInfo(System.IO.Path.GetPathRoot(pfad));
+                if (d.DriveType == DriveType.Removable && d.IsReady)
+                    return "USB-Stick " + (d.VolumeLabel == "" ? "" : d.VolumeLabel + " ") + "(" + d.Name.TrimEnd('\\') + ")" + (pfad.Length > 3 ? pfad.Substring(2) : "");
+            }
+            catch (Exception) { }
+            return pfad;
+        }
+
         static UIElement Zeichen(Stand s)
         {
-            var kreis = new Ellipse { Width = 18, Height = 18, StrokeThickness = 2, Stroke = F.Linie, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) };
+            var kreis = new Ellipse { Width = 18, Height = 18, StrokeThickness = 2, Stroke = F.Linie, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             if (s == Stand.Offen) return kreis;
             if (s == Stand.Laeuft)
             {
@@ -253,9 +374,9 @@ namespace Umzug
                 return kreis;
             }
             kreis.StrokeThickness = 0; kreis.Fill = s == Stand.Da ? F.Gut : F.Warnung;
-            var g = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Width = 18 };
+            var g = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Width = 18, Height = 18 };
             g.Children.Add(kreis);
-            g.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(s == Stand.Da ? "M5,11.5 L8,14.5 L13.5,8" : "M9,6 L9,12 M9,14.6 L9,15.4"), Stroke = F.Karte, StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
+            g.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(s == Stand.Da ? "M5,9.5 L8,12.5 L13.5,6" : "M9,4 L9,10 M9,12.6 L9,13.4"), Stroke = F.Karte, StrokeThickness = 2, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round });
             return g;
         }
 
@@ -293,24 +414,37 @@ namespace Umzug
         void UntenMalen(bool mitListe)
         {
             unten.Children.Clear();
-            unten.Margin = new Thickness(0, 18, 0, 0);
-            var knoepfe = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            unten.Margin = new Thickness(0, 14, 0, 0);
             if (lage == Lage.KeinDienst)
             {
-                knoepfe.HorizontalAlignment = HorizontalAlignment.Left;
-                knoepfe.Children.Add(Knopf("Im Microsoft Store holen", true, () => Oeffnen("ms-windows-store://search/?query=Apple%20Devices")));
+                var holen = Knopf("Im Microsoft Store holen", true, () => Oeffnen("ms-windows-store://search/?query=Apple%20Devices"));
+                holen.HorizontalAlignment = HorizontalAlignment.Left;
+                unten.Children.Add(holen);
             }
-            if (mitListe)
-            {
-                var wo = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 210, 0) };
-                wo.Children.Add(Text("Kommt nach", 13, F.Leise));
-                var ort = Text(ziel, 14, F.Tinte, FontWeights.SemiBold); ort.TextWrapping = TextWrapping.NoWrap; ort.TextTrimming = TextTrimming.CharacterEllipsis; ort.ToolTip = ziel; wo.Children.Add(ort);
-                unten.Children.Add(wo);
-                if (lage == Lage.Bereit) { knoepfe.Children.Add(Knopf("Ändern", false, OrdnerWaehlen)); knoepfe.Children.Add(Knopf("Holen", true, Holen)); }
-                else if (lage == Lage.Laedt) knoepfe.Children.Add(Knopf("Abbrechen", false, () => stopp.Cancel()));
-                else knoepfe.Children.Add(Knopf("Ordner öffnen", true, () => Oeffnen(System.IO.Path.Combine(ziel, "Vom iPhone"))));
-            }
-            unten.Children.Add(knoepfe);
+            if (!mitListe) return;
+
+            var karte = new Border { Background = F.Karte, CornerRadius = new CornerRadius(16), Padding = new Thickness(18, 14, 10, 14), Margin = new Thickness(0, 0, 0, 12) };
+            var inhalt = new StackPanel(); karte.Child = inhalt;
+            var zeile = new DockPanel(); inhalt.Children.Add(zeile);
+            if (lage == Lage.Bereit) { var aendern = Knopf("Ändern", false, OrdnerWaehlen); DockPanel.SetDock(aendern, Dock.Right); zeile.Children.Add(aendern); }
+            var wo = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            wo.Children.Add(Text(lage == Lage.Bereit ? "Hier wird gespeichert" : "Speicherort", 14, F.Leise));
+            var ort = Text(Ortsname(ziel), 19, F.Tinte, FontWeights.Bold); ort.TextWrapping = TextWrapping.NoWrap; ort.TextTrimming = TextTrimming.CharacterEllipsis; ort.ToolTip = System.IO.Path.Combine(ziel, Empfang.Ordner); wo.Children.Add(ort);
+            wo.Children.Add(Text("im Ordner „" + Empfang.Ordner + "“", 14, F.Leise));
+            zeile.Children.Add(wo);
+            // Ein angesteckter Stick lässt sich mit einem Klick nehmen.
+            if (lage == Lage.Bereit)
+                foreach (var stick in sticks.Where(x => !string.Equals(x, System.IO.Path.GetPathRoot(ziel), StringComparison.OrdinalIgnoreCase)))
+                {
+                    var dieser = stick;
+                    var nimm = Knopf("Lieber auf " + Ortsname(stick), false, () => ZielSetzen(dieser));
+                    nimm.HorizontalAlignment = HorizontalAlignment.Left; nimm.Margin = new Thickness(-16, 6, 0, -6);
+                    inhalt.Children.Add(nimm);
+                }
+            unten.Children.Add(karte);
+            if (lage == Lage.Bereit) unten.Children.Add(Knopf(Offen.Count == angebote.Count ? "Holen" : "Rest holen", true, Holen));
+            else if (lage == Lage.Laedt) unten.Children.Add(Knopf("Abbrechen", false, () => stopp.Cancel()));
+            else unten.Children.Add(Knopf("Ordner öffnen", true, () => Oeffnen(System.IO.Path.Combine(ziel, Empfang.Ordner))));
         }
 
         void Oeffnen(string was)
@@ -326,7 +460,9 @@ namespace Umzug
             flaeche.SetValue(Border.BorderThicknessProperty, new Thickness(2));
             flaeche.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
             flaeche.SetValue(Border.PaddingProperty, new Thickness(wichtig ? 22 : 14, 9, wichtig ? 22 : 14, 10));
-            flaeche.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+            var mitte = new FrameworkElementFactory(typeof(ContentPresenter));
+            mitte.SetValue(HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            flaeche.AppendChild(mitte);
             var vorlage = new ControlTemplate(typeof(Button)) { VisualTree = flaeche };
             foreach (var p in new[] { new { E = UIElement.IsMouseOverProperty, W = 0.88 }, new { E = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, W = 0.7 } })
             {
@@ -342,12 +478,29 @@ namespace Umzug
             return b;
         }
 
+        /// Ganze Zeile als Knopf, mit Hervorhebung unter der Maus und sichtbarem Fokus.
+        static Button Flaeche(UIElement inhalt, Action aktion)
+        {
+            var f = new FrameworkElementFactory(typeof(Border), "f");
+            f.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
+            f.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            f.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+            f.SetValue(Border.BorderBrushProperty, Brushes.Transparent);
+            f.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+            var vorlage = new ControlTemplate(typeof(Button)) { VisualTree = f };
+            var maus = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true }; maus.Setters.Add(new Setter(Border.BackgroundProperty, F.Papier, "f")); vorlage.Triggers.Add(maus);
+            var fokus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true }; fokus.Setters.Add(new Setter(Border.BorderBrushProperty, F.Blau, "f")); vorlage.Triggers.Add(fokus);
+            var b = new Button { Template = vorlage, Cursor = Cursors.Hand, FocusVisualStyle = null, Content = inhalt, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            b.Click += (s, e) => aktion();
+            return b;
+        }
+
         /// Erfundener Inhalt für Fotos des Fensters.
         void Zeigen(string bild)
         {
             var namen = new[] { "IMG_4127.MOV", "IMG_3988.MOV", "RPReplay_Final1764.MP4", "Kurzfilm Rohschnitt v3.mov" };
             var mb = new[] { 4830, 3410, 2260, 1720 };
-            angebote = namen.Select((t, i) => new Angebot { n = i, name = t, ordner = "Videos", bytes = mb[i] * 1e6 }).ToList();
+            angebote = namen.Select((t, i) => new Angebot { n = i, name = t, ordner = "", bytes = mb[i] * 1e6, zeit = 1.79e9 + i * 1e6 }).ToList();
             ziel = @"C:\Users\Elias\Downloads";
             switch (bild)
             {

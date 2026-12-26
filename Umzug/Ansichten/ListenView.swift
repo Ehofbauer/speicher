@@ -4,13 +4,10 @@ import QuickLook
 import SwiftUI
 
 struct ListenView: View {
-    enum Reihung: String, CaseIterable { case groesse = "Größte zuerst", alt = "Älteste zuerst", neu = "Neueste zuerst" }
-
     let seite: Seite
     let rueber: () -> Void
     @Environment(Lager.self) private var lager
     @Environment(\.dismiss) private var zurueck
-    @State private var reihung = Reihung.groesse
     @State private var abMB = 0
     @State private var vorschau: Stueck?
     /// Bleibt fest, damit Abgewähltes nicht unter dem Finger verschwindet.
@@ -23,26 +20,25 @@ struct ListenView: View {
         default: lager.alle
         }
         if abMB > 0 { liste = liste.filter { $0.bytes >= Int64(abMB) * 1_000_000 } }
-        switch reihung {
-        case .groesse: break
-        case .alt: liste.sort { $0.datum < $1.datum }
-        case .neu: liste.sort { $0.datum > $1.datum }
-        }
-        return liste
+        return lager.reihung == .groesse ? liste : lager.reihung.sortieren(liste)
     }
 
     private var titel: String {
         switch seite {
         case .art(let art): art.name
-        case .alle: "Alles nach Größe"
+        case .alle: "Alle Dateien"
         case .auswahl: "Ausgewählt"
-        case .verlauf: "Verlauf"
+        case .verlauf, .umzug: "Verlauf"
         }
     }
 
     var body: some View {
         Group {
-            if seite == .verlauf { VerlaufView() } else { liste }
+            switch seite {
+            case .verlauf: VerlaufView()
+            case .umzug(let id): UmzugDetail(id: id)
+            default: liste
+            }
         }
         .foregroundStyle(Farbe.tinte)
         .background(Farbe.papier)
@@ -98,7 +94,8 @@ struct ListenView: View {
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu { Picker("Reihenfolge", selection: $reihung) { ForEach(Reihung.allCases, id: \.self) { Text($0.rawValue) } } }
+                @Bindable var lager = lager
+                Menu { Picker("Reihenfolge", selection: $lager.reihung) { ForEach(Reihung.allCases, id: \.self) { Text($0.rawValue) } } }
                     label: { Label("Reihenfolge", systemImage: "arrow.up.arrow.down") }
             }
         }
@@ -160,6 +157,12 @@ struct Bildchen: View {
             } else {
                 Farbe.art(stueck.art)
                 Image(systemName: stueck.art.symbol).font(.title3).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            // Zeigt, dass man hier draufdrücken und das Video anschauen kann.
+            if stueck.dauer > 0, bild != nil {
+                Image(systemName: "play.fill").font(.system(size: 13)).foregroundStyle(.white).offset(x: 1)
+                    .frame(width: 28, height: 28).background(.black.opacity(0.5), in: .circle)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.bottom, 8)
             }
             if stueck.dauer > 0 {
                 Text(stueck.dauer.alsLaenge).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
@@ -231,35 +234,6 @@ struct VorschauView: View {
                 Task { bild = await Task.detached { UIImage(contentsOfFile: url.path) }.value }
             }
         case .beispiel: break
-        }
-    }
-}
-
-struct VerlaufView: View {
-    @Environment(Lager.self) private var lager
-
-    var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 14) {
-                if lager.verlauf.isEmpty {
-                    Text("Noch nichts umgezogen. Hier steht später, welche Datei wo gelandet ist.").foregroundStyle(Farbe.leise)
-                }
-                ForEach(lager.verlauf) { e in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(e.name).font(.headline).lineLimit(1).truncationMode(.middle)
-                            Spacer()
-                            Text(e.bytes.alsGroesse).font(.aufdruck(.headline)).monospacedDigit()
-                        }
-                        Text(e.ziel).font(.subheadline)
-                        Text("\(e.wann.formatted(date: .abbreviated, time: .shortened)), \(e.geloescht ? "vom iPhone gelöscht" : "noch am iPhone")").font(.footnote).foregroundStyle(Farbe.leise)
-                    }
-                    .accessibilityElement(children: .combine)
-                    Divider().overlay(Farbe.linie)
-                }
-                if !lager.verlauf.isEmpty { Button("Verlauf leeren") { lager.verlaufLeeren() }.buttonStyle(Nebenknopf()) }
-            }
-            .padding(16)
         }
     }
 }

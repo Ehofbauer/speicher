@@ -1,6 +1,7 @@
 """Tut so, als wäre es die iPhone-App. Damit lässt sich das Windows-Programm ohne iPhone testen."""
 import glob, hashlib, http.server, json, os, random, sys
 z = random.Random(5).randbytes
+BILD = __import__("base64").b64decode("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP//Z")
 D = {0: ("IMG_1.MOV", z(60_000_000)), 1: ("Böse:Name?*.jpg", z(300_000)), 2: ("IMG_1.MOV", z(70_000))}
 if "--vergleichen" in sys.argv:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -15,7 +16,8 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(s):
         w=s.path.strip("/").split("/")
         if w==["hallo"]:return s.j(b'{"app":"Umzug","code":"0042","dateien":3}')
-        if w[1]=="liste":return s.j(json.dumps({"dateien":[{"n":n,"name":d[0],"ordner":"Videos","bytes":len(d[1]),"zeit":1.7e9,"stand":0} for n,d in D.items()]}).encode())
+        if w[1]=="liste":return s.j(json.dumps({"dateien":[{"n":n,"name":d[0],"ordner":"" if n<2 else "Unbearbeitete Originale","bytes":len(d[1]),"zeit":1.7e9,"stand":0} for n,d in D.items()]}).encode())
+        if w[1]=="bild":return s.j(BILD) if w[2]!="1" else s.j(b"nein",404)
         d=D[int(w[2])][1]
         if w[2]=="1":
             s.send_response(200);s.send_header("Transfer-Encoding","chunked");s.end_headers()

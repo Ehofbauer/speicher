@@ -30,8 +30,18 @@ struct HelferView: View {
         .background(F.papier)
         .foregroundStyle(F.tinte)
         .animation(.easeOut(duration: 0.25), value: h.lage)
-        .alert("Zu wenig Platz", isPresented: .init(get: { h.hinweis != nil }, set: { if !$0 { h.hinweis = nil } })) { Button("OK") {} } message: { Text(h.hinweis ?? "") }
+        .sheet(item: $h.gross) { g in
+            VStack(spacing: 14) {
+                Image(nsImage: g.bild).resizable().scaledToFit().frame(maxWidth: 560, maxHeight: 560).clipShape(RoundedRectangle(cornerRadius: 12))
+                Text("Standbild vom iPhone. Sobald die Datei geholt ist, öffnet sie ein Klick auf den Namen.").foregroundStyle(F.leise)
+                Button("Fertig") { h.gross = nil }.keyboardShortcut(.cancelAction)
+            }
+            .padding(20)
+        }
+        .alert("Hinweis", isPresented: .init(get: { h.hinweis != nil }, set: { if !$0 { h.hinweis = nil } })) { Button("OK") {} } message: { Text(h.hinweis ?? "") }
     }
+
+    private func dateien(_ n: Int) -> String { n == 1 ? "1 Datei" : "\(n) Dateien" }
 
     private func titel(_ text: String, _ unter: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -51,7 +61,7 @@ struct HelferView: View {
     @ViewBuilder private var inhalt: some View {
         let n = h.angebote.count
         switch h.lage {
-        case .fertig: titel("Alles da", "\(n == 1 ? "Die Datei ist" : "Alle \(n) Dateien sind") geprüft. Am iPhone kannst du die Originale jetzt löschen.")
+        case .fertig: titel("Alles da", "\(dateien(h.ordnerDa)) im Ordner „\(Empfang.ordner)“\(h.originaleDa > 0 ? ", dazu \(h.originaleDa) unbearbeitete Originale im Unterordner" : ""). Alles geprüft. Klick auf einen Namen, um es anzuschauen.")
         case .laedt: titel("Holt vom iPhone", "Lass das Kabel stecken und die App am iPhone offen.")
         default: titel("\(n == 1 ? "1 Datei wartet" : "\(n) Dateien warten")", h.fehler > 0 ? "Nicht alles hat geklappt. Klick noch einmal auf „Holen“." : "Zusammen \(groesse(h.bytes)).")
         }
@@ -60,35 +70,60 @@ struct HelferView: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(h.angebote) { a in
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        zeichen(h.stand[a.n] ?? .offen).frame(width: 20)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(a.name).lineLimit(1).truncationMode(.middle)
-                            if case .fehler(let t) = h.stand[a.n] { Text(t).font(.callout).foregroundStyle(F.warnung) }
+                    Button { h.anschauen(a) } label: {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                F.blau
+                                if let b = h.bilder[a.n] { Image(nsImage: b).resizable().scaledToFill() }
+                                if ["mov", "mp4", "m4v"].contains((a.name as NSString).pathExtension.lowercased()) {
+                                    Image(systemName: "play.fill").font(.system(size: 12)).foregroundStyle(.white).frame(width: 26, height: 26).background(.black.opacity(0.45), in: Circle())
+                                }
+                            }
+                            .frame(width: 50, height: 50)
+                            .clipShape(RoundedRectangle(cornerRadius: 11))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+                                Text((a.ordner.isEmpty ? "" : "Original, ") + Date(timeIntervalSince1970: a.zeit).formatted(date: .abbreviated, time: .omitted)).font(.callout).foregroundStyle(F.leise)
+                                if case .fehler(let t) = h.stand[a.n] { Text(t).font(.callout).foregroundStyle(F.warnung) }
+                            }
+                            Spacer()
+                            Text(groesse(a.bytes)).fontWeight(.semibold).monospacedDigit()
+                            zeichen(h.stand[a.n] ?? .offen).frame(width: 20)
                         }
-                        Spacer()
-                        Text(groesse(a.bytes)).fontWeight(.semibold).monospacedDigit()
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, 10)
+                    .buttonStyle(.plain)
+                    .padding(.vertical, 8)
+                    .accessibilityLabel("\(a.name), \(groesse(a.bytes)), anschauen")
                     if a.n != h.angebote.last?.n { Rectangle().fill(F.linie).frame(height: 1) }
                 }
             }
             .padding(.horizontal, 14)
             .background(F.karte, in: RoundedRectangle(cornerRadius: 16))
         }
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Kommt nach").font(.callout).foregroundStyle(F.leise)
-                Text("\(h.ziel.lastPathComponent), Ordner „Vom iPhone“").fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(h.lage == .bereit ? "Hier wird gespeichert" : "Speicherort").foregroundStyle(F.leise)
+                    Text(h.ziel.lastPathComponent).font(.system(size: 19, weight: .bold)).lineLimit(1).truncationMode(.middle).help(h.ziel.path)
+                    Text("im Ordner „\(Empfang.ordner)“").foregroundStyle(F.leise)
+                }
+                Spacer()
+                if h.lage == .bereit { Button("Ändern") { h.ordnerWaehlen() }.controlSize(.large) }
             }
-            Spacer()
-            switch h.lage {
-            case .bereit:
-                Button("Ändern") { h.ordnerWaehlen() }
-                Button("Holen") { h.holen() }.buttonStyle(Blauknopf()).keyboardShortcut(.defaultAction)
-            case .laedt: Button("Abbrechen") { h.abbrechen() }
-            default: Button("Im Finder zeigen") { NSWorkspace.shared.open(h.ziel.appendingPathComponent("Vom iPhone")) }.buttonStyle(Blauknopf())
+            // Ein angesteckter Stick lässt sich mit einem Klick nehmen.
+            if h.lage == .bereit {
+                ForEach(h.sticks.filter { !h.ziel.path.hasPrefix($0.path) }, id: \.self) { stick in
+                    Button("Lieber auf den Stick „\(stick.lastPathComponent)“") { h.ziel = stick }.buttonStyle(.link)
+                }
             }
+        }
+        .padding(16)
+        .background(F.karte, in: RoundedRectangle(cornerRadius: 16))
+        switch h.lage {
+        case .bereit: Button(h.offen.count == h.angebote.count ? "Holen" : "Rest holen") { h.holen() }.buttonStyle(Blauknopf()).keyboardShortcut(.defaultAction)
+        case .laedt: Button("Abbrechen") { h.abbrechen() }.controlSize(.large).frame(maxWidth: .infinity)
+        default: Button("Im Finder zeigen") { NSWorkspace.shared.open(h.ziel.appendingPathComponent(Empfang.ordner)) }.buttonStyle(Blauknopf())
         }
     }
 
@@ -104,7 +139,7 @@ struct HelferView: View {
 
 private struct Blauknopf: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.headline).foregroundStyle(.white).padding(.horizontal, 22).frame(minHeight: 40)
+        configuration.label.font(.headline).foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 46).contentShape(Rectangle())
             .background(F.blau, in: RoundedRectangle(cornerRadius: 12))
             .brightness(configuration.isPressed ? -0.1 : 0)
     }

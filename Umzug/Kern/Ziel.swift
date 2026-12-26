@@ -38,7 +38,7 @@ struct Ziel {
 
     /// Entfernt halbe Dateien, die beim Herausziehen des Sticks liegen geblieben sind.
     func resteEntfernen() {
-        let wo = wurzel.appending(path: "Vom iPhone", directoryHint: .isDirectory)
+        let wo = wurzel.appending(path: Zielordner.haupt, directoryHint: .isDirectory)
         guard let alle = FileManager.default.enumerator(at: wo, includingPropertiesForKeys: nil) else { return }
         for case let datei as URL in alle where datei.lastPathComponent.hasPrefix(".") && datei.pathExtension == "umzug" {
             try? FileManager.default.removeItem(at: datei)
@@ -46,8 +46,8 @@ struct Ziel {
     }
 
     /// Kopiert, liest die Kopie noch einmal vom Stick und vergleicht. Erst dann bekommt die Datei ihren richtigen Namen.
-    func kopieren(_ teil: Teil, art: Art, abgebrochen: @escaping () -> Bool, fortschritt: @escaping (Int) -> Void) async throws -> URL {
-        let ordner = wurzel.appending(path: "Vom iPhone/\(art.name)", directoryHint: .isDirectory)
+    func kopieren(_ teil: Teil, abgebrochen: @escaping () -> Bool, fortschritt: @escaping (Int) -> Void) async throws -> URL {
+        let ordner = wurzel.appending(path: Zielordner.haupt + (teil.istOriginal ? "/" + Zielordner.originale : ""), directoryHint: .isDirectory)
         let bremse = UserDefaults.standard.integer(forKey: "langsam")
         do {
             try FileManager.default.createDirectory(at: ordner, withIntermediateDirectories: true)

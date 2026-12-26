@@ -1,4 +1,6 @@
 import Foundation
+import QuickLookThumbnailing
+import UIKit
 
 /// Ein Ordner aus der Dateien-App, den man der App einmal gezeigt hat.
 struct Ordner: Codable, Identifiable {
@@ -71,6 +73,11 @@ enum Ordnerlager {
                 while let stueck = try datei.read(upToCount: 1 << 20), !stueck.isEmpty { try abgeben(stueck) }
             }
         }
+    }
+
+    static func vorschaubild(_ url: URL, kante: CGFloat) async -> Data? {
+        let anfrage = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: kante, height: kante), scale: 1, representationTypes: .thumbnail)
+        return try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: anfrage).uiImage.jpegData(compressionQuality: 0.8)
     }
 
     static func loeschen(_ stuecke: [Stueck]) -> Set<String> {
