@@ -25,5 +25,7 @@ class H(http.server.BaseHTTPRequestHandler):
             s.wfile.write(b"0\r\n\r\n");s.close_connection=True
         else:s.j(d)
     def do_POST(s):
-        w=s.path.strip("/").split("/");ok=hashlib.sha256(D[int(w[2])][1]).hexdigest()==w[3];print("POST",w[1],w[2],ok,flush=True);s.j(b"ok",200 if ok else 409)
+        w=s.path.strip("/").split("/")
+        if w[1] in("weg","ende"):print("POST",*w[1:],flush=True);return s.j(b"ok")
+        ok=hashlib.sha256(D[int(w[2])][1]).hexdigest()==w[3];print("POST",w[1],w[2],ok,flush=True);s.j(b"ok",200 if ok else 409)
 http.server.ThreadingHTTPServer(("127.0.0.1",51877),H).serve_forever()

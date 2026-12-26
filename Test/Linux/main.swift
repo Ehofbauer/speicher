@@ -72,6 +72,8 @@ func soll(_ m: [PHAsset], _ id: String, _ t: PHAssetResourceType) -> String { ha
             for (n, id, t) in [("RPReplay_1.MP4", "b", PHAssetResourceType.video), ("IMG_10.HEIC", "c", .photo), ("IMG_4.HEIC", "e", .photo), ("IMG_4.MOV", "e", .pairedVideo)] { erwartet["Vom iPhone/Unbearbeitete Originale/\(n)"] = soll(m, id, t) }
         }
         pruefe("Genau die richtigen Dateien, bitgleich, ohne Standbild", da == erwartet, "\(Set(da.keys).symmetricDifference(erwartet.keys))")
+        let k = lauf.endkontrolle
+        pruefe("Endkontrolle vollständig", k != nil && k!.da == k!.soll && k!.soll == erwartet.count, "\(String(describing: k))")
         let z = lauf.dateienDrueben
         pruefe("Angezeigte Anzahl stimmt", z.haupt == 9 && z.originale == (ziel == "ohne" ? 0 : 4), "\(z)")
 
@@ -88,6 +90,19 @@ func soll(_ m: [PHAsset], _ id: String, _ t: PHAssetResourceType) -> String { ha
         pruefe("Bildchen im Verlauf", gruppe.eintraege.allSatisfy { FileManager.default.fileExists(atPath: Verlaufsdatei.bild($0.id).path) })
         lager.verlaufLeeren()
         lauf.schliessen()
+    }
+    print("== Datei verschwindet vor der Endkontrolle")
+    do {
+        PHAsset.alle = mediathek(); let lager = Lager(); lager.suchen(); _ = await warte { lager.alle.count == 7 && !lager.sucht }
+        lager.auswahl = ["a", "b", "g"]; lager.reihung = .groesse; lager.verlaufLeeren()
+        let lauf = Lauf(lager.gewaehlt, lager); lauf.mitOriginalen = true; lauf.anComputer()
+        try! FileManager.default.createDirectory(atPath: "\(ort)/weg", withIntermediateDirectories: true)
+        _ = await holen("UMZUG_VERLIEREN=0 \(helfer)", "\(ort)/weg")
+        pruefe("Fehlende gemeldet", await warte(5) { lauf.fehler.count == 1 } && lauf.fehler[0].0.id == "g" && lauf.schritt == .computer, "\(lauf.stand) \(lauf.schritt)")
+        pruefe("Fehlende nicht löschbar", !lauf.drueben.contains { $0.id == "g" } && !lager.wartend.contains { $0.stueck == "g" } && lager.wartend.count == 2)
+        _ = await holen(helfer, "\(ort)/weg")
+        pruefe("Nachgeholt, jetzt alles da", await warte { lauf.schritt == .ergebnis } && lauf.drueben.count == 3 && lauf.endkontrolle?.da == lauf.endkontrolle?.soll, "\(lauf.stand)")
+        lager.verlaufLeeren(); lauf.schliessen()
     }
     print("== Browser und Bilder")
     PHAsset.alle = mediathek(); let lager = Lager(); lager.suchen(); _ = await warte { lager.alle.count == 7 && !lager.sucht }

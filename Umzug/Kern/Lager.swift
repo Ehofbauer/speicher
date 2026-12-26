@@ -160,6 +160,12 @@ final class Lager {
         }
     }
 
+    /// Die Kopie ist doch nicht da: Dann darf das Original auch später nicht zum Löschen angeboten werden.
+    func vergessen(_ stueck: String) {
+        verlauf.removeAll { $0.stueck == stueck && !$0.geloescht }
+        Verlaufsdatei.sichern(verlauf)
+    }
+
     nonisolated static func vorschaubild(_ s: Stueck, kante: CGFloat) async -> Data? {
         switch s.ort {
         case .mediathek: await Mediathek.vorschaubild(s.id, kante: kante)

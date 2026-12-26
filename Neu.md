@@ -8,7 +8,7 @@ Bitte alle Teile zusammen erneuern, also IPA **und** Computer-Programm.
 **Neu in 1.1**
 - Alles landet in einem einzigen Ordner „Vom iPhone“. Nur unbearbeitete Originale kommen in einen Unterordner, und das lässt sich abschalten.
 - Zu Bildschirmvideos kommen keine überflüssigen Vorschaubilder mehr mit.
-- Am Ende steht genau da, wie viele Dateien drüben liegen müssen.
+- Endkontrolle: Am Schluss geht Umzug noch einmal alle Dateien durch und zeigt zum Beispiel „36 von 36 Dateien da“. Was fehlt, bleibt am iPhone.
 - Am Computer: Speicherort groß über „Holen“, ein angesteckter USB-Stick lässt sich mit einem Klick auswählen.
 - Am Computer: Bild neben jedem Namen, ein Klick zeigt die Datei.
 - Sortieren nach Name, der Computer übernimmt die Reihenfolge.

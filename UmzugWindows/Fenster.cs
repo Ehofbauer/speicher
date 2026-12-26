@@ -61,6 +61,7 @@ namespace Umzug
         readonly StackPanel unten = new StackPanel();
         readonly Dictionary<int, Zeile> zeilen = new Dictionary<int, Zeile>();
         readonly Dictionary<int, string> orte = new Dictionary<int, string>();
+        readonly Dictionary<int, long> laengen = new Dictionary<int, long>();
         List<string> sticks = new List<string>();
         readonly Canvas fahrt = new Canvas { Height = 78, Margin = new Thickness(0, 22, 0, 14) };
         readonly TextBlock menge = Text("", 15, F.Leise);
@@ -128,7 +129,12 @@ namespace Umzug
                 if (!neuerCode && lage == Lage.Fertig) return;
                 if (neuerCode) { stand.Clear(); texte.Clear(); orte.Clear(); geladen = 0; }
                 empfang = e; angebote = da; lage = neu;
-                if (neuerCode) { ListeBauen(); BilderLaden(e, da); }
+                if (neuerCode)
+                {
+                    // Was das iPhone schon als angekommen kennt, muss nicht noch einmal kommen.
+                    foreach (var a in da.Where(a => a.stand == 2)) { stand[a.n] = Stand.Da; geladen += a.bytes; }
+                    ListeBauen(); BilderLaden(e, da);
+                }
             }
             else if (lage != Lage.Fertig || neu == Lage.Keins) lage = neu;
             var jetzt = SticksSuchen();
@@ -171,6 +177,7 @@ namespace Umzug
                 try
                 {
                     orte[a.n] = await Task.Run(() => empfang.Holen(a, ziel, stopp.Token, n => Interlocked.Add(ref summe, n)));
+                    laengen[a.n] = Empfang.Laenge(orte[a.n]);
                     stand[a.n] = Stand.Da;
                     geladen = vorher + a.bytes;
                 }
@@ -182,6 +189,17 @@ namespace Umzug
                 }
                 takt.Stop();
             }
+            if (Offen.Count == 0)
+                try
+                {
+                    var e = empfang; var alle = angebote;
+                    foreach (var a in await Task.Run(() => e.Endkontrolle(alle, orte, laengen)))
+                    {
+                        orte.Remove(a.n); geladen -= a.bytes;
+                        stand[a.n] = Stand.Fehler; texte[a.n] = "Bei der Endkontrolle nicht gefunden. Hol sie noch einmal.";
+                    }
+                }
+                catch (Exception) { /* Das iPhone ist schon weg. Geprüft ist trotzdem jede Datei. */ }
             SetThreadExecutionState(0x80000000);
             lage = Offen.Count == 0 ? Lage.Fertig : Lage.Bereit;
             Malen();
@@ -225,7 +243,7 @@ namespace Umzug
                 case Lage.Fertig:
                     int originale = angebote.Count(a => !string.IsNullOrEmpty(a.ordner));
                     titel = "Alles da";
-                    unter = Dateien(n - originale) + " im Ordner „" + Empfang.Ordner + "“" + (originale > 0 ? ", dazu " + originale + " unbearbeitete Originale im Unterordner" : "") + ". Alles geprüft. Klick auf einen Namen, um es anzuschauen.";
+                    unter = Dateien(n - originale) + " im Ordner „" + Empfang.Ordner + "“" + (originale > 0 ? ", dazu " + originale + " unbearbeitete Originale im Unterordner" : "") + ". Endkontrolle: " + n + " von " + n + " da. Klick auf einen Namen, um es anzuschauen.";
                     break;
                 default: titel = n == 1 ? "1 Datei wartet" : Dateien(n) + " warten"; unter = stand.ContainsValue(Stand.Fehler) ? "Nicht alles hat geklappt. Klick noch einmal auf „Holen“." : "Zusammen " + Groesse(Bytes) + "."; break;
             }

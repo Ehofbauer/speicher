@@ -84,6 +84,19 @@ struct Ziel {
         }
     }
 
+    /// Eine fertige Kopie, die bei der Endkontrolle noch einmal gesucht wird.
+    struct Kopie { let stueck: String; let ort: URL; let bytes: Int64 }
+
+    static func laenge(_ url: URL) -> Int64? {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value
+    }
+
+    /// Geht am Schluss alle Kopien noch einmal durch. Nil heißt: Der Stick ist gar nicht mehr da.
+    func endkontrolle(_ kopien: [Kopie]) -> [Kopie]? {
+        guard FileManager.default.fileExists(atPath: wurzel.path) else { return nil }
+        return kopien.filter { Self.laenge($0.ort) != $0.bytes }
+    }
+
     /// Liest am Zwischenspeicher vorbei, also wirklich vom Stick.
     static func pruefsumme(_ url: URL, _ abgebrochen: () -> Bool) throws -> Data {
         let datei = try FileHandle(forReadingFrom: url)

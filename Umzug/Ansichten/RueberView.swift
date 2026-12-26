@@ -178,7 +178,11 @@ struct RueberView: View {
     private var nachzaehlen: some View {
         let z = lauf.dateienDrueben
         return Zettel {
-            Text("Zum Nachzählen").font(.headline)
+            if let k = lauf.endkontrolle {
+                Label(k.da == k.soll ? "Endkontrolle: \(k.da) von \(k.soll) Dateien da" : "Endkontrolle: nur \(k.da) von \(k.soll) Dateien da",
+                      systemImage: k.da == k.soll ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                    .font(.headline).foregroundStyle(k.da == k.soll ? Farbe.gut : Farbe.warnung)
+            } else { Text("Zum Nachzählen").font(.headline) }
             zaehlzeile("Neu im Ordner „\(Zielordner.haupt)“", z.haupt)
             if z.originale > 0 { zaehlzeile("Neu im Unterordner „\(Zielordner.originale)“", z.originale) }
             if z.haupt > lauf.drueben.count { Text("Live Photos bestehen aus zwei Dateien, Bild und Video.").font(.footnote).foregroundStyle(Farbe.leise) }

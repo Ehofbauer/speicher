@@ -264,6 +264,20 @@ namespace Umzug
             try { return Text(leitung, "GET", "/" + Code + "/bild/" + a.n + "/" + kante); } catch (Exception) { return null; }
         }
 
+        /// Geht am Schluss alle geholten Dateien noch einmal durch und sagt dem iPhone, was fehlt. Nur was da ist, darf dort gelöscht werden.
+        public List<Angebot> Endkontrolle(List<Angebot> alle, Dictionary<int, string> orte, Dictionary<int, long> laengen)
+        {
+            var fehlt = alle.Where(a => orte.ContainsKey(a.n) && Laenge(orte[a.n]) != laengen[a.n]).ToList();
+            foreach (var a in fehlt) Text(leitung, "POST", "/" + Code + "/weg/" + a.n);
+            Text(leitung, "POST", "/" + Code + "/ende/" + (alle.Count - fehlt.Count) + "/" + alle.Count);
+            return fehlt;
+        }
+
+        public static long Laenge(string pfad)
+        {
+            try { return new FileInfo(pfad).Length; } catch (Exception) { return -1; }
+        }
+
         public void FehlerMelden(Angebot a, string text)
         {
             try { Text(leitung, "POST", "/" + Code + "/fehler/" + a.n + "/" + Uri.EscapeDataString(text.Replace('/', ' '))); } catch (Exception) { }
@@ -315,9 +329,15 @@ namespace Umzug
                 if (geraete == null || geraete.Count == 0) { aus.WriteLine("kein iPhone"); return 2; }
                 var empfang = Empfang.Anklopfen(geraete[0]);
                 bool ok = true;
-                foreach (var a in empfang.Angebote().Where(a => a.stand != 2))
-                    try { aus.WriteLine("ok " + empfang.Holen(a, ziel, CancellationToken.None, n => { })); }
+                var alle = empfang.Angebote();
+                var orte = new Dictionary<int, string>(); var laengen = new Dictionary<int, long>();
+                foreach (var a in alle.Where(a => a.stand != 2))
+                    try { orte[a.n] = empfang.Holen(a, ziel, CancellationToken.None, n => { }); laengen[a.n] = Empfang.Laenge(orte[a.n]); aus.WriteLine("ok " + orte[a.n]); }
                     catch (Exception e) { aus.WriteLine("fehler " + a.name + " " + e.Message); empfang.FehlerMelden(a, e.Message); ok = false; }
+                // Nur im Test: eine Datei verschwindet, bevor kontrolliert wird.
+                var verlieren = Environment.GetEnvironmentVariable("UMZUG_VERLIEREN");
+                if (verlieren != null) File.Delete(orte[int.Parse(verlieren)]);
+                if (ok) aus.WriteLine("fehlt " + empfang.Endkontrolle(alle, orte, laengen).Count);
                 return ok ? 0 : 1;
             }
             catch (Exception e) { aus.WriteLine("fehler " + e.Message); return 1; }

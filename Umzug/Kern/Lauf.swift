@@ -15,6 +15,8 @@ final class Lauf {
     private(set) var kopiert: Int64 = 0
     private(set) var zielname = ""
     private let kennung = UUID()
+    /// Ergebnis der letzten Kontrolle, wenn alles übertragen ist.
+    private(set) var endkontrolle: (da: Int, soll: Int)?
     /// Wie viele Dateien ein Stück im Hauptordner und bei den Originalen ergibt.
     private var zahlen: [String: (haupt: Int, originale: Int)] = [:]
     @ObservationIgnored private var mengen: [String: Int64] = [:]
@@ -102,6 +104,8 @@ final class Lauf {
         let stopp = stopp
         auftrag = Task {
             await Task.detached { ziel.resteEntfernen() }.value
+            var kopien: [Ziel.Kopie] = []
+            endkontrolle = nil
             for s in stuecke where stand[s.id] != .drueben {
                 if stopp.istAn { break }
                 stand[s.id] = .laeuft
@@ -109,11 +113,14 @@ final class Lauf {
                 let zaehler = Zaehler { neu in Task { @MainActor in if self.stand[s.id] == .laeuft { self.kopiert = min(vorher + neu, vorher + s.bytes) } } }
                 defer { zaehler.schluss() }
                 do {
+                    var neue: [Ziel.Kopie] = []
                     for teil in try teile(s) {
-                        _ = try await Task.detached(priority: .userInitiated) {
+                        let ort = try await Task.detached(priority: .userInitiated) {
                             try await ziel.kopieren(teil, abgebrochen: { stopp.istAn }) { zaehler.dazu($0) }
                         }.value
+                        neue.append(.init(stueck: s.id, ort: ort, bytes: Ziel.laenge(ort) ?? -1))
                     }
+                    kopien += neue
                     kopiert = vorher + s.bytes
                     stand[s.id] = .drueben
                     lager.merken(s, ziel: "\(ziel.name), \(Zielordner.haupt)", umzug: kennung, computer: false)
@@ -128,10 +135,21 @@ final class Lauf {
                 }
             }
             for s in stuecke where stand[s.id] == .wartet { stand[s.id] = .fehler("Nicht mehr drangekommen") }
+            let alle = kopien
+            if !alle.isEmpty, let fehlt = await Task.detached(operation: { ziel.endkontrolle(alle) }).value {
+                for id in Set(fehlt.map(\.stueck)) { nichtGefunden(id) }
+                endkontrolle = (alle.count - fehlt.count, alle.count)
+            }
             danach()
             wachBleiben(false)
             schritt = .ergebnis
         }
+    }
+
+    private func nichtGefunden(_ id: String) {
+        stand[id] = .fehler("Bei der Endkontrolle nicht gefunden. Das Original bleibt am iPhone.")
+        mengen[id] = 0
+        lager.vergessen(id)
     }
 
     func abbrechen() {
@@ -169,6 +187,7 @@ final class Lauf {
             self.dienst = dienst
             adresse = Netz.adresse().map { "http://\($0):\(Dienst.port)/\(dienst.code)" }
             zielname = "Computer"
+            endkontrolle = nil
             schritt = .computer
             wachBleiben(true)
         } catch { hinweis = "Die Verbindung lässt sich gerade nicht öffnen: \(error.localizedDescription)" }
@@ -212,6 +231,11 @@ final class Lauf {
             }
         case .gescheitert(let id, let text):
             stand[id] = .fehler(text)
+        case .fehlt(let id):
+            nichtGefunden(id)
+            teileOffen[id] = max(0, teileOffen[id] ?? 0) + 1
+        case .ende(let da, let soll):
+            endkontrolle = (da, soll)
         case .gesperrt:
             hinweis = "Zu viele falsche Codes. Die Verbindung wurde zur Sicherheit geschlossen."
             abbrechen()
@@ -219,9 +243,10 @@ final class Lauf {
         let offen = stuecke.contains { stand[$0.id] == .wartet || stand[$0.id] == .laeuft }
         if !offen, fehler.isEmpty, schritt == .computer {
             Task {
-                // Kurz offen lassen, damit der Computer sein „Alles da“ noch bekommt.
-                try? await Task.sleep(for: .seconds(1.5))
-                guard schritt == .computer else { return }
+                // Kurz offen lassen, damit der Computer seine Endkontrolle noch melden kann.
+                for _ in 0..<(verbindung == .kabel ? 60 : 1) where endkontrolle == nil { try? await Task.sleep(for: .seconds(0.25)) }
+                try? await Task.sleep(for: .seconds(1))
+                guard schritt == .computer, fehler.isEmpty, !stuecke.contains(where: { stand[$0.id] == .wartet || stand[$0.id] == .laeuft }) else { return }
                 computerBeenden()
                 schritt = .ergebnis
             }
@@ -272,6 +297,7 @@ final class Lauf {
             schritt = .computer
         case "ergebnis", "teils":
             for (i, s) in stuecke.enumerated() { stand[s.id] = bild == "teils" && i == 1 ? .fehler("Der Stick ist voll.") : .drueben }
+            endkontrolle = (4, 4)
             schritt = .ergebnis
         case "geschafft":
             befreit = bytes

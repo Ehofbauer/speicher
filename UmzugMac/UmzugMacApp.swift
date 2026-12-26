@@ -19,13 +19,20 @@ enum Start {
                 return l
             }
             var ok = true
-            for a in try empfang.liste() where a.stand != 2 {
-                do { print("ok", try empfang.holen(a, nach: ziel, abgebrochen: { false }, fortschritt: { _ in }).path) } catch {
+            let alle = try empfang.liste()
+            var orte: [Int: URL] = [:], laengen: [Int: Int64] = [:]
+            for a in alle where a.stand != 2 {
+                do {
+                    let ort = try empfang.holen(a, nach: ziel, abgebrochen: { false }, fortschritt: { _ in })
+                    (orte[a.n], laengen[a.n]) = (ort, Empfang.laenge(ort) ?? -1)
+                    print("ok", ort.path)
+                } catch {
                     print("fehler", a.name, error.localizedDescription)
                     empfang.fehlerMelden(a, error.localizedDescription)
                     ok = false
                 }
             }
+            if ok { print("fehlt", try empfang.endkontrolle(alle, orte, laengen).count) }
             return ok ? 0 : 1
         } catch { print("fehler", error.localizedDescription); return 1 }
     }
@@ -57,6 +64,7 @@ final class Helfer: ObservableObject {
     @Published var gross: GrossesBild?
     @Published var sticks: [URL] = []
     private var orte: [Int: URL] = [:]
+    private var laengen: [Int: Int64] = [:]
     @Published var ziel: URL {
         didSet { UserDefaults.standard.set(ziel.path, forKey: "ziel") }
     }
@@ -102,6 +110,8 @@ final class Helfer: ObservableObject {
                 if neu { stand = [:]; geladen = 0; orte = [:]; bilder = [:] }
                 empfang = gefunden.1
                 angebote = gefunden.2
+                // Was das iPhone schon als angekommen kennt, muss nicht noch einmal kommen.
+                if neu { for a in angebote where a.stand == 2 { stand[a.n] = .da; geladen += a.bytes } }
                 if neu, let e = gefunden.1 { bilderLaden(e, gefunden.2) }
                 lage = .bereit
             }
@@ -175,6 +185,7 @@ final class Helfer: ObservableObject {
                             }
                         }
                     }.value
+                    laengen[a.n] = orte[a.n].flatMap(Empfang.laenge) ?? -1
                     stand[a.n] = .da
                     geladen = vorher + a.bytes
                 } catch is CancellationError {
@@ -184,6 +195,15 @@ final class Helfer: ObservableObject {
                     stand[a.n] = .fehler(error.localizedDescription)
                     geladen = vorher
                     await Task.detached { empfang.fehlerMelden(a, error.localizedDescription) }.value
+                }
+            }
+            if offen.isEmpty {
+                let (alle, wo, wieLang) = (angebote, orte, laengen)
+                // Ist das iPhone schon weg, bleibt es bei der Prüfung jeder einzelnen Datei.
+                for a in await Task.detached(operation: { (try? empfang.endkontrolle(alle, wo, wieLang)) ?? [] }).value {
+                    orte[a.n] = nil
+                    geladen -= a.bytes
+                    stand[a.n] = .fehler("Bei der Endkontrolle nicht gefunden. Hol sie noch einmal.")
                 }
             }
             lage = offen.isEmpty ? .fertig : .bereit

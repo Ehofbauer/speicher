@@ -20,6 +20,8 @@ final class Dienst: @unchecked Sendable {
         case zurueck(String, Int64)
         case fertig(String, geprueft: Bool)
         case gescheitert(String, String)
+        case fehlt(String)
+        case ende(da: Int, soll: Int)
         case gesperrt
     }
 
@@ -169,6 +171,14 @@ final class Dienst: @unchecked Sendable {
             let stimmt = schloss.withLock { summen[n] == weg[3].lowercased() }
             guard stimmt else { return antwort(v, 409, "Prüfsumme stimmt nicht") }
             setzen(n, .geprueft)
+            antwort(v, 200, "ok")
+        case ("POST", "weg", let n?) where angebote.indices.contains(n):
+            // Bei der Endkontrolle am Computer nicht mehr gefunden: wieder anbieten.
+            schloss.withLock { staende[n] = .offen }
+            melden(.fehlt(angebote[n].stueck))
+            antwort(v, 200, "ok")
+        case ("POST", "ende", let da?) where weg.count > 3 && Int(weg[3]) != nil:
+            melden(.ende(da: da, soll: Int(weg[3])!))
             antwort(v, 200, "ok")
         case ("POST", "fehler", let n?) where angebote.indices.contains(n):
             let text = weg.count > 3 ? weg[3].removingPercentEncoding ?? "" : ""

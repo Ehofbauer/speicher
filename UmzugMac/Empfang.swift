@@ -119,6 +119,18 @@ struct Empfang {
         return try? Self.text(l, "GET", "/\(code)/bild/\(a.n)/\(kante)")
     }
 
+    static func laenge(_ url: URL) -> Int64? {
+        ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value
+    }
+
+    /// Geht am Schluss alle geholten Dateien noch einmal durch und sagt dem iPhone, was fehlt. Nur was da ist, darf dort gelöscht werden.
+    func endkontrolle(_ alle: [Angebot], _ orte: [Int: URL], _ laengen: [Int: Int64]) throws -> [Angebot] {
+        let fehlt = alle.filter { a in orte[a.n].map { Self.laenge($0) != laengen[a.n] } ?? false }
+        for a in fehlt { _ = try Self.text(try leitung(), "POST", "/\(code)/weg/\(a.n)") }
+        _ = try Self.text(try leitung(), "POST", "/\(code)/ende/\(alle.count - fehlt.count)/\(alle.count)")
+        return fehlt
+    }
+
     func fehlerMelden(_ a: Angebot, _ text: String) {
         let sauber = text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
         if let l = try? leitung() { _ = try? Self.text(l, "POST", "/\(code)/fehler/\(a.n)/\(sauber)") }

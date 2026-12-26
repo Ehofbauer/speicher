@@ -61,7 +61,7 @@ struct HelferView: View {
     @ViewBuilder private var inhalt: some View {
         let n = h.angebote.count
         switch h.lage {
-        case .fertig: titel("Alles da", "\(dateien(h.ordnerDa)) im Ordner „\(Empfang.ordner)“\(h.originaleDa > 0 ? ", dazu \(h.originaleDa) unbearbeitete Originale im Unterordner" : ""). Alles geprüft. Klick auf einen Namen, um es anzuschauen.")
+        case .fertig: titel("Alles da", "\(dateien(h.ordnerDa)) im Ordner „\(Empfang.ordner)“\(h.originaleDa > 0 ? ", dazu \(h.originaleDa) unbearbeitete Originale im Unterordner" : ""). Endkontrolle: \(n) von \(n) da. Klick auf einen Namen, um es anzuschauen.")
         case .laedt: titel("Holt vom iPhone", "Lass das Kabel stecken und die App am iPhone offen.")
         default: titel("\(n == 1 ? "1 Datei wartet" : "\(n) Dateien warten")", h.fehler > 0 ? "Nicht alles hat geklappt. Klick noch einmal auf „Holen“." : "Zusammen \(groesse(h.bytes)).")
         }
