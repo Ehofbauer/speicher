@@ -1,0 +1,13 @@
+ok ziel\Vom iPhone\IMG_1.MOV
+ok ziel\Vom iPhone\Böse-Name--.jpg
+ok ziel\Vom iPhone\Unbearbeitete Originale\IMG_1.MOV
+fehlt 0
+3 von 3 bitgleich, 3 Dateien
+
+    Directory: D:\a\speicher\speicher\aus
+
+Mode                 LastWriteTime         Length Name
+----                 -------------         ------ ----
+-a---          12/26/2026  2:52 PM         107520 Umzug.exe
+
+
