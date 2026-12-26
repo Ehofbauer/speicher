@@ -7,7 +7,7 @@ struct Laderaum: View {
     let hoehe: CGFloat
     let oeffnen: (Art) -> Void
     let info: () -> Void
-    @ScaledMetric(relativeTo: .body) private var mindest = 50.0
+    @ScaledMetric(relativeTo: .body) private var mindest = 54.0
     @Environment(\.dynamicTypeSize) private var schrift
 
     private struct Reihe: Identifiable {
@@ -20,40 +20,40 @@ struct Laderaum: View {
 
     var body: some View {
         let (reihen, boden, luft) = aufteilen()
-        VStack(spacing: 3) {
+        VStack(spacing: 5) {
             Color.clear.frame(height: luft)
             ForEach(reihen) { reihe in
-                GeometryReader { g in HStack(spacing: 3) {
+                GeometryReader { g in HStack(spacing: 5) {
                     ForEach(reihe.arten) { art in
                         Button { oeffnen(art) } label: {
-                            Karton(art: art, bytes: lager.summen[art] ?? 0, anzahl: lager.anzahlen[art] ?? 0, flach: reihe.hoehe < 84)
+                            Karton(art: art, bytes: lager.summen[art] ?? 0, anzahl: lager.anzahlen[art] ?? 0, flach: reihe.hoehe < 96)
                         }
                         .buttonStyle(KartonDruck())
-                        .frame(width: max(0, anteil(art, reihe) * (g.size.width - CGFloat(reihe.arten.count - 1) * 3)))
+                        .frame(width: max(0, anteil(art, reihe) * (g.size.width - CGFloat(reihe.arten.count - 1) * 5)))
                     }
                 } }
                 .frame(height: reihe.hoehe)
             }
             Button(action: info) {
                 HStack(spacing: 8) {
-                    Text("Apps und iOS").font(.aufdruck(.headline, .bold))
+                    Text("Apps und iOS").font(.callout.weight(.semibold))
                     Image(systemName: "info.circle").font(.footnote)
                     Spacer()
-                    Text(fest.alsGroesse).font(.aufdruck(.headline, .bold)).monospacedDigit()
+                    Text(fest.alsGroesse).font(.aufdruck(.headline)).tracking(-0.3).monospacedDigit()
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .foregroundStyle(Farbe.tinte)
-                .padding(.horizontal, 14)
+                .padding(.horizontal, 16)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Farbe.fest, in: .rect(cornerRadius: 4))
+                .background(Farbe.fest, in: .rect(cornerRadius: 14))
             }
             .buttonStyle(.plain)
             .frame(height: boden)
             .accessibilityHint("Erklärt, was die App hier nicht löschen darf")
         }
-        .padding(8)
-        .background(Farbe.karte, in: .rect(cornerRadii: .init(topLeading: 22, bottomLeading: 12, bottomTrailing: 12, topTrailing: 22)))
+        .padding(10)
+        .background(Farbe.karte, in: .rect(cornerRadius: 24))
         .animation(.spring(duration: 0.6, bounce: 0.18), value: lager.summen)
     }
 
@@ -78,7 +78,7 @@ struct Laderaum: View {
 
         let boden = max(48, mindest * 0.9)
         let luft = min(80, max(8, Double(hoehe) * Double(lager.frei) / Double(max(1, lager.gesamt))))
-        let raum = max(Double(hoehe) - boden - luft - Double(gruppen.count + 1) * 3, mindest * Double(gruppen.count))
+        let raum = max(Double(hoehe) - boden - luft - Double(gruppen.count + 1) * 5, mindest * Double(gruppen.count))
         let summe = max(1, Double(lager.beweglich))
         var hoehen = gruppen.map { g in raum * g.reduce(0.0) { $0 + Double(lager.summen[$1] ?? 0) } / summe }
         // Was zu klein zum Antippen wäre, wird angehoben. Den Platz dafür geben die großen Kartons anteilig her.
@@ -92,7 +92,7 @@ struct Laderaum: View {
     }
 }
 
-/// Ein Umzugskarton mit farbigem Klebeband.
+/// Ein Umzugskarton mit Klebeband, jede Art hat ihre Farbe.
 struct Karton: View {
     let art: Art
     let bytes: Int64
@@ -101,28 +101,29 @@ struct Karton: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Kartonflaeche(band: Farbe.band(art))
+            Kartonflaeche(farbe: Farbe.karton(art))
             Group {
                 if flach {
                     ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline) { titel; Spacer(minLength: 8); groesse }
+                        HStack(alignment: .firstTextBaseline) { titel; Spacer(minLength: 10); groesse }
                         VStack(alignment: .leading, spacing: 0) { titel; groesse }
                     }
                     .frame(maxHeight: .infinity)
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
+                        Text(bytes.alsGroesse).font(.aufdruck(.title)).tracking(-0.6).monospacedDigit()
                         titel
                         Spacer(minLength: 0)
-                        Text(bytes.alsGroesse).font(.aufdruck(.title))
                         Text(anzahl == 1 ? "1 Stück" : "\(anzahl) Stück").font(.footnote.weight(.medium))
                     }
-                    .padding(.vertical, 10)
+                    .padding(.top, 16)
+                    .padding(.bottom, 12)
                 }
             }
-            .padding(.leading, 26)
-            .padding(.trailing, 10)
+            .padding(.leading, 38)
+            .padding(.trailing, 14)
         }
-        .foregroundStyle(Farbe.stift)
+        .foregroundStyle(Farbe.aufKarton(art))
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .contentShape(.rect)
@@ -130,33 +131,34 @@ struct Karton: View {
         .accessibilityLabel("\(art.name), \(bytes.alsGroesse), \(anzahl) Stück")
     }
 
-    private var titel: some View { Text(art.name).font(.aufdruck(.headline, .bold)) }
-    private var groesse: some View { Text(bytes.alsGroesse).font(.aufdruck(.headline)).monospacedDigit() }
+    private var titel: some View { Text(art.kurz).font(.callout.weight(.semibold)) }
+    private var groesse: some View { Text(bytes.alsGroesse).font(.aufdruck(.headline)).tracking(-0.3).monospacedDigit() }
 }
 
-/// Karton von vorne: Deckelkante oben, Klebeband links herunter.
+/// Karton von vorne: hellere Deckelkante, weißes Klebeband mit gezackter Abrisskante.
 struct Kartonflaeche: View {
-    let band: Color
+    let farbe: Color
+    var ecke = 14.0
 
     var body: some View {
-        Canvas { bild, groesse in
-            let r = CGRect(origin: .zero, size: groesse)
-            bild.clip(to: Path(roundedRect: r, cornerRadius: 4))
-            bild.fill(Path(r), with: .color(Farbe.karton))
-            bild.fill(Path(CGRect(x: 0, y: 0, width: r.width, height: 5)), with: .color(Farbe.deckel))
-            bild.fill(Path(CGRect(x: 0, y: r.height - 3, width: r.width, height: 3)), with: .color(Farbe.kante))
-            // Klebeband mit gezackter Abrisskante.
-            let ende = min(r.height, max(26, r.height * 0.72))
-            var streifen = Path()
-            streifen.move(to: CGPoint(x: 9, y: 0))
-            streifen.addLine(to: CGPoint(x: 9, y: ende))
+        Canvas { bild, g in
+            let r = CGRect(origin: .zero, size: g)
+            bild.clip(to: Path(roundedRect: r, cornerRadius: min(ecke, g.height / 3), style: .continuous))
+            bild.fill(Path(r), with: .color(farbe))
+            let deckel = min(9, g.height * 0.16)
+            bild.fill(Path(CGRect(x: 0, y: 0, width: g.width, height: deckel)), with: .color(.white.opacity(0.26)))
+            let links = min(16, g.width * 0.2), breit = min(12, g.width * 0.18)
+            let ende = min(g.height - 6, max(24, g.height * 0.62))
+            var band = Path()
+            band.move(to: CGPoint(x: links, y: 0))
+            band.addLine(to: CGPoint(x: links, y: ende))
             for i in 0..<4 {
-                streifen.addLine(to: CGPoint(x: 9 + Double(i) * 2.5 + 1.25, y: ende - 3))
-                streifen.addLine(to: CGPoint(x: 9 + Double(i + 1) * 2.5, y: ende))
+                band.addLine(to: CGPoint(x: links + breit * (Double(i) + 0.5) / 4, y: ende - 3.5))
+                band.addLine(to: CGPoint(x: links + breit * Double(i + 1) / 4, y: ende))
             }
-            streifen.addLine(to: CGPoint(x: 19, y: 0))
-            streifen.closeSubpath()
-            bild.fill(streifen, with: .color(band))
+            band.addLine(to: CGPoint(x: links + breit, y: 0))
+            band.closeSubpath()
+            bild.fill(band, with: .color(.white.opacity(0.85)))
         }
         .accessibilityHidden(true)
     }

@@ -77,18 +77,21 @@ struct ListenView: View {
                     Button(alleAn ? "Alle abwählen" : "Alle auswählen") {
                         if alleAn { lager.auswahl.subtract(ids) } else { lager.auswahl.formUnion(ids) }
                     }
-                    .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Farbe.knopf).frame(minHeight: 44)
                     .disabled(da.isEmpty)
                 }
                 if da.isEmpty {
                     Text(abMB > 0 ? "Hier ist nichts so groß." : "Hier ist nichts zum Rüberspielen.").foregroundStyle(Farbe.leise).padding(.vertical, 24)
                 }
-                LazyVStack(spacing: 4) {
+                LazyVStack(spacing: 0) {
                     ForEach(da) { s in
+                        if s.id != da.first?.id { Farbe.linie.frame(height: 1) }
                         Stueckzeile(stueck: s, istAn: lager.auswahl.contains(s.id)) { lager.umschalten(s) } vorschau: { vorschau = s }
-                        Divider().overlay(Farbe.linie)
                     }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, da.isEmpty ? 0 : 4)
+                .background(Farbe.karte, in: .rect(cornerRadius: 22))
             }
             .padding(16)
         }
@@ -112,20 +115,20 @@ struct Stueckzeile: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Button(action: vorschau) { Bildchen(stueck: stueck).frame(width: 58, height: 58).clipShape(.rect(cornerRadius: 6)) }
+            Button(action: vorschau) { Bildchen(stueck: stueck).frame(width: 60, height: 60).clipShape(.rect(cornerRadius: 12)) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(stueck.name) anschauen")
             Button(action: umschalten) {
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(stueck.bytes.alsGroesse).font(.aufdruck(.title3)).monospacedDigit()
+                        Text(stueck.bytes.alsGroesse).font(.aufdruck(.headline)).monospacedDigit()
                         Text(stueck.name).font(.subheadline).lineLimit(1).truncationMode(.middle)
                         Text(stueck.datum.formatted(.dateTime.day().month(.abbreviated).year())).font(.footnote).foregroundStyle(Farbe.leise)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: istAn ? "checkmark.square.fill" : "square")
+                    Image(systemName: istAn ? "checkmark.circle.fill" : "circle")
                         .font(.title2)
-                        .foregroundStyle(istAn ? Farbe.kante : Farbe.leise)
+                        .foregroundStyle(istAn ? Farbe.blau : Farbe.leise.opacity(0.6))
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .contentShape(.rect)
@@ -134,7 +137,7 @@ struct Stueckzeile: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(istAn ? [.isButton, .isSelected] : .isButton)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 10)
     }
 }
 
@@ -147,12 +150,12 @@ struct Bildchen: View {
             if let bild {
                 Color.clear.overlay { Image(uiImage: bild).resizable().scaledToFill() }.clipped()
             } else {
-                Farbe.band(stueck.art).opacity(0.85)
+                Farbe.karton(stueck.art)
                 Image(systemName: stueck.art.symbol).font(.title3).foregroundStyle(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if stueck.dauer > 0 {
                 Text(stueck.dauer.alsLaenge).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(.white)
-                    .padding(.horizontal, 4).padding(.vertical, 1).background(.black.opacity(0.65), in: .rect(cornerRadius: 3)).padding(3)
+                    .padding(.horizontal, 4).padding(.vertical, 1).background(.black.opacity(0.65), in: .rect(cornerRadius: 5)).padding(4)
             }
         }
         .task(id: stueck.id) {

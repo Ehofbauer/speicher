@@ -1,28 +1,32 @@
 import SwiftUI
 
-/// Alle Farben an einer Stelle. Vorbild sind Umzugskartons, farbiges Klebeband und blaugraues Packpapier.
+/// Alle Farben an einer Stelle: helles Grau, weiße Flächen, Blau für alles zum Antippen und eine kräftige Farbe pro Karton.
 enum Farbe {
-    static let papier = zwei(0xDFE8EE, 0x0F1C2B)
-    static let karte = zwei(0xF6F9FB, 0x1A2A3C)
-    static let tinte = zwei(0x13263A, 0xEDF3F7)
-    static let leise = zwei(0x4D6175, 0xA3B5C6)
-    static let linie = zwei(0xC3D0DA, 0x2C4056)
-    static let fest = zwei(0xB9C7D2, 0x26394E)
-    static let gut = zwei(0x14735A, 0x6FD0AE)
-    static let warnung = zwei(0xB3261E, 0xFF9C8F)
-    static let karton = zwei(0xCF9A5B, 0xD5A264)
-    static let kante = zwei(0xA4713A, 0xA8763F)
-    static let deckel = zwei(0xDDB07A, 0xE2B884)
-    static let stift = Color(hex: 0x24160A)
+    static let papier = zwei(0xF2F3F7, 0x0B0C10)
+    static let karte = zwei(0xFFFFFF, 0x191B22)
+    static let tinte = zwei(0x0C0D11, 0xF4F5F8)
+    static let leise = zwei(0x636874, 0xA3A8B5)
+    static let linie = zwei(0xE4E6EC, 0x2C2F39)
+    static let fest = zwei(0xE3E5EB, 0x2A2D37)
+    static let gut = zwei(0x15803F, 0x4CD07D)
+    static let warnung = zwei(0xC81E2B, 0xFF8585)
+    static let blau = Color(hex: 0x0A6CFF)
+    /// Blau als Schriftfarbe, im Dunkeln heller.
+    static let knopf = zwei(0x0A5FE0, 0x6BA6FF)
 
-    static func band(_ art: Art) -> Color {
+    static func karton(_ art: Art) -> Color {
         switch art {
-        case .video: Color(hex: 0xE0523B)
-        case .aufnahme: Color(hex: 0x7A4FB5)
-        case .foto: Color(hex: 0x1F78B4)
-        case .screenshot: Color(hex: 0x118577)
-        case .datei: Color(hex: 0x394B5E)
+        case .video: blau
+        case .aufnahme: Color(hex: 0xE8204F)
+        case .foto: Color(hex: 0xFF9F0A)
+        case .screenshot: Color(hex: 0x7A4DFF)
+        case .datei: Color(hex: 0x34C467)
         }
+    }
+
+    /// Schrift auf dem Karton. Orange und Grün brauchen dunkle.
+    static func aufKarton(_ art: Art) -> Color {
+        art == .foto || art == .datei ? Color(hex: 0x1C1200) : .white
     }
 
     private static func zwei(_ hell: UInt32, _ dunkel: UInt32) -> Color {
@@ -37,11 +41,10 @@ extension Color {
 }
 
 extension Font {
-    /// Schmale, fette Schrift wie auf Kartonaufdrucken.
-    static func aufdruck(_ stil: TextStyle, _ dicke: Weight = .heavy) -> Font { .system(stil).weight(dicke).width(.condensed) }
+    /// Fette Schrift für Zahlen und Überschriften.
+    static func aufdruck(_ stil: TextStyle, _ dicke: Weight = .bold) -> Font { .system(stil).weight(dicke) }
 }
 
-/// Hauptknopf in Kartonfarbe. Drückt sich beim Antippen flach.
 struct Hauptknopf: ButtonStyle {
     @Environment(\.isEnabled) private var an
 
@@ -49,23 +52,20 @@ struct Hauptknopf: ButtonStyle {
         configuration.label
             .font(.headline)
             .multilineTextAlignment(.center)
-            .foregroundStyle(Farbe.stift)
+            .foregroundStyle(.white)
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background {
-                RoundedRectangle(cornerRadius: 10).fill(Farbe.kante).offset(y: configuration.isPressed ? 0 : 4)
-                RoundedRectangle(cornerRadius: 10).fill(Farbe.karton)
-            }
-            .offset(y: configuration.isPressed ? 4 : 0)
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(Farbe.blau, in: .rect(cornerRadius: 18))
             .opacity(an ? 1 : 0.5)
-            .padding(.bottom, 4)
-            .animation(.snappy(duration: 0.12), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .brightness(configuration.isPressed ? -0.08 : 0)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 struct Nebenknopf: ButtonStyle {
-    var farbe = Farbe.tinte
+    var farbe = Farbe.knopf
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -79,7 +79,7 @@ struct Nebenknopf: ButtonStyle {
     }
 }
 
-/// Auswahl als kleiner Papieraufkleber.
+/// Kleiner Umschalter für Filter.
 struct Aufkleber: View {
     let text: String
     let istAn: Bool
@@ -90,10 +90,10 @@ struct Aufkleber: View {
             Text(text)
                 .font(.callout.weight(.semibold))
                 .lineLimit(1)
-                .foregroundStyle(istAn ? Farbe.papier : Farbe.tinte)
+                .foregroundStyle(istAn ? .white : Farbe.tinte)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 44)
-                .background(istAn ? Farbe.tinte : Farbe.karte, in: .rect(cornerRadius: 8))
+                .background(istAn ? Farbe.blau : Farbe.karte, in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(istAn ? .isSelected : [])
@@ -105,8 +105,8 @@ struct Zettel<Inhalt: View>: View {
     @ViewBuilder let inhalt: Inhalt
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { inhalt }
-            .padding(16)
+            .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Farbe.karte, in: .rect(cornerRadius: 12))
+            .background(Farbe.karte, in: .rect(cornerRadius: 22))
     }
 }

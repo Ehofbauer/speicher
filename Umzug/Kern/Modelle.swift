@@ -17,6 +17,9 @@ enum Art: String, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// Für schmale Kartons.
+    var kurz: String { self == .aufnahme ? "Bildschirm" : name }
+
     var symbol: String {
         switch self {
         case .video: "video.fill"

@@ -13,6 +13,7 @@ struct StartView: View {
     @Environment(Lager.self) private var lager
     @Environment(\.openURL) private var oeffneURL
     @AppStorage("hatStart") private var hatStart = false
+    @ScaledMetric(relativeTo: .largeTitle) private var gross = 42.0
     @State private var weg: [Seite] = []
     @State private var blatt: Umzugsblatt?
     @State private var infoOffen = false
@@ -50,12 +51,12 @@ struct StartView: View {
                         kopf
                         Spacer()
                         Button { weg.append(.verlauf) } label: {
-                            Image(systemName: "clock.arrow.circlepath").font(.title3).frame(width: 48, height: 48).background(Farbe.karte, in: .rect(cornerRadius: 10))
+                            Image(systemName: "clock.arrow.circlepath").font(.title3).frame(width: 48, height: 48).foregroundStyle(Farbe.tinte).background(Farbe.karte, in: .circle)
                         }
                         .accessibilityLabel("Verlauf")
                     }
                     if lager.alle.isEmpty && !lager.sucht && !lager.darfLesen { gesperrt }
-                    Laderaum(hoehe: 340) { weg.append(.art($0)) } info: { infoOffen = true }
+                    Laderaum(hoehe: 360) { weg.append(.art($0)) } info: { infoOffen = true }
                     if !lager.wartend.isEmpty { nochDa }
                     if lager.sucht { fortschritt }
                     if !lager.alle.isEmpty { platzSchaffen; groesste }
@@ -88,7 +89,7 @@ struct StartView: View {
 
     private var kopf: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("\(lager.frei.alsGroesse) frei").font(.aufdruck(.largeTitle)).accessibilityAddTraits(.isHeader)
+            Text("\(lager.frei.alsGroesse) frei").font(.system(size: gross, weight: .bold)).tracking(-1.6).lineLimit(1).minimumScaleFactor(0.6).monospacedDigit().contentTransition(.numericText()).accessibilityAddTraits(.isHeader)
             Text("von \(lager.gesamt.alsGroesse) am iPhone").foregroundStyle(Farbe.leise)
         }
     }
@@ -129,20 +130,20 @@ struct StartView: View {
     private var fortschritt: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(lager.zuPruefen == 0 ? "Schaut nach, was da ist" : "\(lager.geprueft) von \(lager.zuPruefen) angeschaut").font(.subheadline).foregroundStyle(Farbe.leise).monospacedDigit()
-            ProgressView(value: Double(lager.geprueft), total: Double(max(1, lager.zuPruefen))).tint(Farbe.kante)
+            ProgressView(value: Double(lager.geprueft), total: Double(max(1, lager.zuPruefen))).tint(Farbe.blau)
         }
     }
 
     private var platzSchaffen: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Wie viel Platz brauchst du?").font(.aufdruck(.title2)).accessibilityAddTraits(.isHeader)
+            Text("Wie viel Platz brauchst du?").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
                 ForEach([5, 10, 20], id: \.self) { gb in
                     Button {
                         lager.vorschlagen(Int64(gb) * 1_000_000_000)
                         weg.append(.auswahl)
                     } label: {
-                        Text("\(gb)\u{00A0}GB").font(.aufdruck(.title3)).frame(maxWidth: .infinity, minHeight: 54).background(Farbe.karte, in: .rect(cornerRadius: 8))
+                        Text("\(gb)\u{00A0}GB").font(.aufdruck(.title3)).frame(maxWidth: .infinity, minHeight: 54).background(Farbe.karte, in: .rect(cornerRadius: 18))
                     }
                     .buttonStyle(KartonDruck())
                     .accessibilityLabel("\(gb) Gigabyte freimachen")
@@ -153,34 +154,39 @@ struct StartView: View {
     }
 
     private var groesste: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Die größten Brocken").font(.aufdruck(.title2)).accessibilityAddTraits(.isHeader)
+                Text("Die größten Brocken").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("Alle ansehen") { weg.append(.alle) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                Button("Alle ansehen") { weg.append(.alle) }.font(.subheadline.weight(.semibold)).foregroundStyle(Farbe.knopf).frame(minHeight: 44)
             }
-            ForEach(lager.alle.prefix(6)) { s in
-                Stueckzeile(stueck: s, istAn: lager.auswahl.contains(s.id)) { lager.umschalten(s) } vorschau: { vorschau = s }
-                Divider().overlay(Farbe.linie)
+            VStack(spacing: 0) {
+                ForEach(lager.alle.prefix(6)) { s in
+                    if s.id != lager.alle.first?.id { Farbe.linie.frame(height: 1) }
+                    Stueckzeile(stueck: s, istAn: lager.auswahl.contains(s.id)) { lager.umschalten(s) } vorschau: { vorschau = s }
+                }
             }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 4)
+            .background(Farbe.karte, in: .rect(cornerRadius: 22))
         }
     }
 
     private var ordner: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Ordner aus „Dateien“").font(.aufdruck(.title2)).accessibilityAddTraits(.isHeader)
+            Text("Ordner aus „Dateien“").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
             Text("Downloads oder Projekte sieht Umzug erst, wenn du ihm den Ordner einmal zeigst.").font(.subheadline).foregroundStyle(Farbe.leise)
             ForEach(lager.ordner) { o in
                 HStack {
-                    Image(systemName: "folder.fill").foregroundStyle(Farbe.kante)
+                    Image(systemName: "folder.fill").foregroundStyle(Farbe.blau)
                     Text(o.name)
                     Spacer()
-                    Button("Entfernen") { lager.ordnerWeg(o) }.font(.subheadline.weight(.semibold)).frame(minHeight: 44).accessibilityLabel("\(o.name) aus Umzug entfernen")
+                    Button("Entfernen") { lager.ordnerWeg(o) }.font(.subheadline.weight(.semibold)).foregroundStyle(Farbe.knopf).frame(minHeight: 44).accessibilityLabel("\(o.name) aus Umzug entfernen")
                 }
             }
             Button { ordnerOffen = true } label: { Label("Ordner dazugeben", systemImage: "folder.badge.plus") }
                 .buttonStyle(Nebenknopf())
-                .background(Farbe.karte, in: .rect(cornerRadius: 10))
+                .background(Farbe.karte, in: .rect(cornerRadius: 18))
             if lager.nurCloud > 0 {
                 Text("\(lager.nurCloud) Fotos und Videos liegen im Original nur in iCloud. Sie brauchen hier kaum Platz und fehlen deshalb in der Liste.").font(.footnote).foregroundStyle(Farbe.leise)
             }
@@ -224,12 +230,13 @@ struct Auswahlleiste: View {
         if !stuecke.isEmpty {
             VStack(spacing: 10) {
                 HStack {
-                    Text("\(stuecke.count) ausgewählt, \(stuecke.reduce(0) { $0 + $1.bytes }.alsGroesse)").font(.subheadline.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
+                    Text("\(stuecke.count) ausgewählt").font(.subheadline.weight(.semibold)).monospacedDigit().contentTransition(.numericText())
                     Spacer()
-                    if let ansehen { Button("Ansehen", action: ansehen).font(.subheadline.weight(.semibold)).frame(minHeight: 36) }
-                    Button("Leeren") { lager.auswahl = [] }.font(.subheadline.weight(.semibold)).frame(minHeight: 36).padding(.leading, 10)
+                    if let ansehen { Button("Ansehen", action: ansehen).font(.subheadline.weight(.semibold)).foregroundStyle(Farbe.knopf).frame(minHeight: 36) }
+                    Button("Leeren") { lager.auswahl = [] }.font(.subheadline.weight(.semibold)).foregroundStyle(Farbe.knopf).frame(minHeight: 36).padding(.leading, 10)
                 }
-                Button("Rüberspielen", action: rueber).buttonStyle(Hauptknopf())
+                Button("\(stuecke.reduce(0) { $0 + $1.bytes }.alsGroesse) rüberspielen", action: rueber).buttonStyle(Hauptknopf())
+                    .accessibilityLabel("Rüberspielen, \(stuecke.count) Stück")
             }
             .foregroundStyle(Farbe.tinte)
             .padding(.horizontal, 16)
@@ -247,12 +254,12 @@ struct WillkommenView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(spacing: 3) {
-                    HStack(spacing: 3) { Kartonflaeche(band: Farbe.band(.screenshot)).frame(width: 96); Kartonflaeche(band: Farbe.band(.foto)) }.frame(width: 220, height: 64)
-                    Kartonflaeche(band: Farbe.band(.video)).frame(width: 220, height: 104)
+                VStack(spacing: 6) {
+                    HStack(spacing: 6) { Kartonflaeche(farbe: Farbe.karton(.foto)).frame(width: 112); Kartonflaeche(farbe: Farbe.karton(.aufnahme)) }.frame(width: 236, height: 70)
+                    Kartonflaeche(farbe: Farbe.karton(.video), ecke: 18).frame(width: 236, height: 112)
                 }
                 .padding(.top, 36)
-                Text("Dein iPhone ist voll? Dann zieht was aus.").font(.aufdruck(.largeTitle)).accessibilityAddTraits(.isHeader)
+                Text("Dein iPhone ist voll? Dann zieht was aus.").font(.aufdruck(.largeTitle)).tracking(-1).accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 16) {
                     punkt("magnifyingglass", "Umzug zeigt dir, welche Videos, Fotos und Dateien am meisten Platz brauchen.")
                     punkt("externaldrive.fill", "Du spielst sie auf einen USB-Stick oder den Computer rüber.")
@@ -277,7 +284,7 @@ struct WillkommenView: View {
 
     private func punkt(_ symbol: String, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Image(systemName: symbol).foregroundStyle(Farbe.kante).frame(width: 26)
+            Image(systemName: symbol).foregroundStyle(Farbe.blau).frame(width: 26)
             Text(text)
         }
     }
@@ -292,7 +299,7 @@ struct AppsInfoView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("iOS lässt keine App in andere Apps hineinschauen. Diesen Teil kann Umzug also nur anzeigen, aufräumen musst du ihn selbst.").fixedSize(horizontal: false, vertical: true)
-                    Text("So findest du die Platzfresser").font(.aufdruck(.title2)).accessibilityAddTraits(.isHeader)
+                    Text("So findest du die Platzfresser").font(.aufdruck(.title2)).tracking(-0.4).accessibilityAddTraits(.isHeader)
                     schritt("Einstellungen, Allgemein, iPhone-Speicher", "Dort stehen alle Apps nach Größe. „App auslagern“ macht Platz und behält deine Daten.")
                     schritt("WhatsApp", "Einstellungen, Speicher und Daten, Speicher verwalten. Dort liegen oft viele GB an alten Videos.")
                     schritt("TikTok, Instagram, Spotify", "Diese Apps sammeln Zwischenspeicher. Den leerst du in der jeweiligen App oder indem du sie neu installierst.")

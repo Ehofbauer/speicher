@@ -55,15 +55,15 @@ def pruefe(ort, mindestens):
     if fehlt: return f"nicht bitgleich angekommen: {fehlt}"
     return "ok" if len(da) >= mindestens else f"nur {len(da)} Dateien"
 
-ram = {"max": 0}
+ram = {"max": 0, "anfang": 0}
 def ram_messen():
     while True:
         for z in sh("ps", "-axo", "rss=,comm=").stdout.splitlines():
-            if z.endswith("/Umzug.app/Umzug"): ram["max"] = max(ram["max"], int(z.split()[0]) // 1024)
+            if z.endswith("/Umzug.app/Umzug"): n = int(z.split()[0]) // 1024; ram["anfang"] = ram["anfang"] or n; ram["max"] = max(ram["max"], n)
         time.sleep(0.4)
 def riesig(ort):
     da = [p for p in dateien(ort + "/Vom iPhone/Videos") if "Riesig" in p]
-    print("    Arbeitsspeicher der App höchstens", ram["max"], "MB")
+    print("    Arbeitsspeicher der App höchstens", ram["max"], "MB, am Anfang", ram["anfang"], "MB")
     if not da: return "Riesig.mov fehlt"
     if summe(da[0]) != gross_summe: return "Riesig.mov ist nicht bitgleich"
     return "ok" if ram["max"] < 500 else f"zu viel Arbeitsspeicher: {ram['max']} MB"

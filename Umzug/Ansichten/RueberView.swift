@@ -45,7 +45,7 @@ struct RueberView: View {
 
     private func ueberschrift(_ text: String, _ unter: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(text).font(.aufdruck(.largeTitle)).accessibilityAddTraits(.isHeader)
+            Text(text).font(.aufdruck(.largeTitle)).tracking(-1).accessibilityAddTraits(.isHeader)
             if let unter { Text(unter).foregroundStyle(Farbe.leise) }
         }
     }
@@ -74,7 +74,7 @@ struct RueberView: View {
     private func wahl(_ symbol: String, _ titel: String, _ text: String, _ aktion: @escaping () -> Void) -> some View {
         Button(action: aktion) {
             HStack(spacing: 16) {
-                Image(systemName: symbol).font(.title).frame(width: 40).foregroundStyle(Farbe.kante)
+                Image(systemName: symbol).font(.title2).foregroundStyle(.white).frame(width: 52, height: 52).background(Farbe.blau, in: .rect(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(titel).font(.aufdruck(.title2))
                     Text(text).font(.subheadline).foregroundStyle(Farbe.leise)
@@ -84,7 +84,7 @@ struct RueberView: View {
             .multilineTextAlignment(.leading)
             .padding(18)
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
-            .background(Farbe.karte, in: .rect(cornerRadius: 12))
+            .background(Farbe.karte, in: .rect(cornerRadius: 22))
         }
         .buttonStyle(KartonDruck())
     }
@@ -136,7 +136,7 @@ struct RueberView: View {
 
     private func nummer(_ n: Int, _ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("\(n).").font(.aufdruck(.headline)).foregroundStyle(Farbe.kante)
+            Text("\(n).").font(.aufdruck(.headline)).foregroundStyle(Farbe.blau)
             Text(text)
         }
     }
@@ -213,9 +213,9 @@ struct Fahrt: View {
             let strecke = g.size.width - 56 - 64 - 64
             ZStack(alignment: .bottomLeading) {
                 Capsule().fill(Farbe.linie).frame(height: 4)
-                Capsule().fill(Farbe.kante).frame(width: anteil >= 1 ? g.size.width : 64 + max(0, strecke + 56) * anteil, height: 4)
+                Capsule().fill(Farbe.blau).frame(width: anteil >= 1 ? g.size.width : 64 + max(0, strecke + 56) * anteil, height: 4)
                 Image(systemName: "iphone").font(.system(size: 44)).frame(width: 56).padding(.bottom, 10)
-                Kartonflaeche(band: Farbe.band(.video)).frame(width: 56, height: 42).padding(.bottom, 8).offset(x: 64 + strecke * anteil)
+                Kartonflaeche(farbe: Farbe.karton(.foto), ecke: 9).frame(width: 56, height: 44).padding(.bottom, 8).offset(x: 64 + strecke * anteil)
                 Image(systemName: ziel).font(.system(size: 40)).frame(width: 64).padding(.bottom, 12).frame(maxWidth: .infinity, alignment: .trailing)
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -241,20 +241,22 @@ struct Standliste: View {
                     Spacer(minLength: 8)
                     Text(s.bytes.alsGroesse).font(.aufdruck(.body, .bold)).monospacedDigit()
                 }
-                .padding(.vertical, 11)
+                .padding(.vertical, 13)
                 .accessibilityElement(children: .combine)
-                Divider().overlay(Farbe.linie)
+                if s.id != lauf.stuecke.last?.id { Farbe.linie.frame(height: 1) }
             }
         }
+        .padding(.horizontal, 14)
+        .background(Farbe.karte, in: .rect(cornerRadius: 22))
     }
 
     @ViewBuilder private func zeichen(_ stand: Lauf.Stand) -> some View {
         switch stand {
-        case .wartet: Image(systemName: "square.dashed").foregroundStyle(Farbe.leise).accessibilityLabel("Wartet")
+        case .wartet: Image(systemName: "circle.dashed").foregroundStyle(Farbe.leise).accessibilityLabel("Wartet")
         case .laeuft: ProgressView().controlSize(.small).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }.accessibilityLabel("Wird übertragen")
-        case .geladen: Image(systemName: "arrow.down.square").accessibilityLabel("Geladen")
-        case .drueben: Image(systemName: "checkmark.square.fill").foregroundStyle(Farbe.gut).accessibilityLabel("Drüben und geprüft")
-        case .fehler: Image(systemName: "exclamationmark.square.fill").foregroundStyle(Farbe.warnung).accessibilityLabel("Fehler")
+        case .geladen: Image(systemName: "arrow.down.circle").accessibilityLabel("Geladen")
+        case .drueben: Image(systemName: "checkmark.circle.fill").foregroundStyle(Farbe.gut).accessibilityLabel("Drüben und geprüft")
+        case .fehler: Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Farbe.warnung).accessibilityLabel("Fehler")
         }
     }
 }
