@@ -97,6 +97,7 @@ final class BedienungTests: XCTestCase {
         foto("11-wohin")
         tipp("Auf den USB-Stick")
         siehtText("Alles drüben", warten: 90)
+        siehtText("Endkontrolle: 11 von 11 Dateien da", warten: 5)
         foto("12-alles-drueben")
         mac("stick-pruefen")
         // Zuerst ablehnen: es darf nichts verschwinden.
@@ -119,6 +120,23 @@ final class BedienungTests: XCTestCase {
         tipp("Verlauf")
         sleep(1)
         foto("16-verlauf")
+        let karte = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Vom iPhone gelöscht'")).firstMatch
+        XCTAssertTrue(karte.waitForExistence(timeout: 5))
+        karte.tap()
+        siehtText("Noch am iPhone", warten: 5)
+        sleep(1)
+        foto("17-umzug")
+    }
+
+    /// Wer aus einem Vorschlag zurückgeht, hat nichts mehr ausgewählt.
+    func test8VorschlagZurueck() {
+        start(["-demo", "1"])
+        tipp("5 Gigabyte freimachen")
+        siehtText("Tipp auf alles", warten: 5)
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        foto("18-nach-vorschlag")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'ausgewählt'")).firstMatch.exists)
     }
 
     func test3StickWeg() {
@@ -205,6 +223,7 @@ final class BedienungTests: XCTestCase {
         foto("30-computer-echt")
         mac("kabel-holen", warten: 120)
         siehtText("Alles drüben", warten: 20)
+        siehtText("Endkontrolle: 4 von 4 Dateien da", warten: 5)
         foto("31-kabel-fertig")
         tipp("Am iPhone behalten")
     }

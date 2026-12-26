@@ -134,7 +134,7 @@ def aufnehmen(vorsatz, seiten):
         sim("io", ID, "screenshot", "--type=jpeg", f"{F}/{vorsatz}-{b}.jpg")
 sim("status_bar", ID, "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100")
 aufnehmen("hell", "start gewaehlt liste dateien vorschlag ziel laeuft computer ergebnis teils geschafft info verlauf")
-sim("ui", ID, "appearance", "dark"); aufnehmen("dunkel", "start liste ziel laeuft"); sim("ui", ID, "appearance", "light")
+sim("ui", ID, "appearance", "dark"); aufnehmen("dunkel", "start liste ziel laeuft verlauf"); sim("ui", ID, "appearance", "light")
 sim("ui", ID, "content_size", "accessibility-large"); aufnehmen("gross", "start liste ziel ergebnis computer"); sim("ui", ID, "content_size", "large")
 sim("uninstall", ID, A); sim("install", ID, APP)
 
@@ -165,6 +165,7 @@ test("test6Kabel")
 test("test6Windows")
 test("test7Browser")
 test("test8Auswahlfenster")
+test("test8VorschlagZurueck")
 
 # Ein gültiges Video, mit 1,5 GB Zufallsdaten in einem „free“-Block aufgeblasen
 def riesig_material():
