@@ -9,6 +9,34 @@ concurrency:
 permissions:
   contents: write
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build UmzugWindows -c Release --nologo -o aus
+      - name: Übertragen und Fenster fotografieren
+        shell: pwsh
+        run: |
+          mkdir bilder | Out-Null
+          Start-Process python -ArgumentList "Test/telefon.py"; Start-Process python -ArgumentList "Test/kabel.py","27099"; Start-Sleep 3
+          $env:UMZUG_MUX = "127.0.0.1:27099"
+          $p = Start-Process aus/Umzug.exe -ArgumentList "--holen","ziel","bilder/windows.txt" -PassThru -Wait
+          python Test/telefon.py --vergleichen ziel >> bilder/windows.txt; $ok = $LASTEXITCODE + $p.ExitCode
+          foreach ($b in "dienst","keins","appzu","bereit","laedt","fertig") {
+            $p = Start-Process aus/Umzug.exe -ArgumentList "--bild",$b -PassThru; Start-Sleep 4
+            Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+            $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object System.Drawing.Bitmap $s.Width,$s.Height
+            [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd/bilder/win-$b.png")
+            if ($p.HasExited) { "abgestürzt: $b" >> bilder/windows.txt; $ok = 1 } else { Stop-Process $p }
+          }
+          Copy-Item aus/Umzug.exe bilder/; Get-ChildItem aus | Out-String >> bilder/windows.txt; Get-Content bilder/windows.txt; exit $ok
+      - name: Auf den Zweig „bilder-windows“ legen
+        if: always()
+        shell: bash
+        run: |
+          cd bilder && git init -q -b bilder-windows && git add -f . && git -c user.name=bilder -c user.email=bilder@localhost commit -qm "Windows ${GITHUB_SHA:0:7}" \
+            && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" bilder-windows
   pruefen:
     runs-on: macos-26
     timeout-minutes: 55
@@ -24,6 +52,7 @@ jobs:
           exit $A
       - name: Prüfstand
         run: |
+          dotnet build Test/WindowsKern -v q --nologo -o /tmp/wk
           brew install xcodegen ffmpeg > /dev/null 2>&1; (cd Test/Bedienung && xcodegen -q)
           python3 -u Test/pruefen.py 2>&1 | tee /tmp/fotos/protokoll.txt; exit ${PIPESTATUS[0]}
       - name: Auf den Zweig „bilder“ legen

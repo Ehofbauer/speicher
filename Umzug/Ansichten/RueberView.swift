@@ -60,7 +60,7 @@ struct RueberView: View {
             #endif
             stickOffen = true
         }
-        wahl("laptopcomputer", "Auf den Computer", "Mit Kabel am MacBook oder ganz ohne Kabel im selben WLAN.") { lauf.anComputer() }
+        wahl("laptopcomputer", "Auf den Computer", "MacBook oder Windows-PC, mit Kabel oder ohne im selben WLAN.") { lauf.anComputer() }
         Button("Ohne Kopie löschen") { direktLoeschen = true }
             .buttonStyle(Nebenknopf(farbe: Farbe.warnung))
             .confirmationDialog("Wirklich ohne Kopie löschen?", isPresented: $direktLoeschen, titleVisibility: .visible) {
@@ -112,9 +112,9 @@ struct RueberView: View {
         if lauf.verbindung == nil {
             ueberschrift("Jetzt am Computer", "Such dir einen Weg aus. Umzug merkt selbst, welchen du nimmst.")
             Zettel {
-                Label("Mit Kabel am MacBook", systemImage: "cable.connector").font(.aufdruck(.title2))
-                nummer(1, "iPhone am MacBook anstecken und bei „Vertrauen“ zustimmen.")
-                nummer(2, "Am MacBook das Programm „Umzug“ öffnen.")
+                Label("Mit Kabel", systemImage: "cable.connector").font(.aufdruck(.title2))
+                nummer(1, "iPhone am Mac oder PC anstecken und bei „Vertrauen“ zustimmen.")
+                nummer(2, "Am Computer das Programm „Umzug“ öffnen.")
                 nummer(3, "Dort auf „Holen“ klicken.")
             }
             Zettel {

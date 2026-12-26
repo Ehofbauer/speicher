@@ -8,21 +8,32 @@ on:
 permissions:
   contents: write
 jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: dotnet build UmzugWindows -c Release --nologo -o aus
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: aus/Umzug.exe }
   ipa:
+    needs: windows
     runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: windows }
       - run: ./ipa-bauen.command
       - run: lipo -archs build/Build/Products/Release/Umzug.app/Contents/MacOS/Umzug; codesign -dv build/Build/Products/Release/Umzug.app
       - name: Auf den Zweig „ipa“ legen
         if: github.ref == 'refs/heads/main'
         run: |
-          mkdir /tmp/ipa && cp Umzug.ipa Umzug-Mac.zip /tmp/ipa/ && cd /tmp/ipa && git init -q -b ipa && git add -f . \
+          mkdir /tmp/ipa && cp Umzug.ipa Umzug-Mac.zip Umzug.exe /tmp/ipa/ && cd /tmp/ipa && git init -q -b ipa && git add -f . \
             && git -c user.name=ipa -c user.email=ipa@localhost commit -qm "IPA von ${GITHUB_SHA:0:7}" \
             && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ipa
       - name: Ans Release hängen
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" Umzug.ipa Umzug-Mac.zip --clobber
+        run: gh release upload "$GITHUB_REF_NAME" Umzug.ipa Umzug-Mac.zip "Umzug.exe#Umzug für Windows" --clobber

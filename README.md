@@ -21,4 +21,5 @@ Beim Laden im Browser gibt es keine Prüfsumme. Dort muss man selbst bestätigen
 - `Umzug/Kern`: Mediathek, Ordner, Kopieren, Webserver
 - `Umzug/Ansichten`: alle Seiten
 - `UmzugMac`: der Helfer am Mac, holt die Dateien übers Kabel
+- `UmzugWindows`: dasselbe für Windows, braucht „Apple-Geräte“ oder iTunes
 - `Test/pruefen.py`: Prüfstand mit virtuellen USB-Sticks und nachgestelltem Kabel, läuft bei GitHub auf dem Zweig `pruefung`

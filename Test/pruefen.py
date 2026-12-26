@@ -95,6 +95,10 @@ def kabel_holen():
     r = sh(MAC, "--holen", U + "/mac", env=env); print("   ", r.stdout.replace("\n", "\n    "))
     return pruefe(U + "/mac", len(original)) if r.returncode == 0 else f"Helfer: {r.returncode} {r.stdout[-300:]}"
 
+def windows_holen():
+    r = sh("dotnet", "/tmp/wk/WindowsKern.dll", U + "/windows", env=dict(os.environ, UMZUG_MUX="127.0.0.1:27099")); print("   ", r.stdout.replace("\n", "\n    "), r.stderr[-500:])
+    return pruefe(U + "/windows", len(original)) if r.returncode == 0 else f"Windows-Kern: {r.returncode}"
+
 auftraege = {
     "stick-pruefen": lambda _: pruefe("/Volumes/STICK", len(original)),
     "ordner-noch-da": lambda _: "ok" if os.path.exists(U + "/ordner/Unterordner/Projektdatei.mov") else "Datei weg, obwohl abgelehnt",
@@ -104,6 +108,7 @@ auftraege = {
     "stick-rein": lambda _: "ok" if sh("hdiutil", "attach", U + "/STICK.sparseimage").returncode == 0 else "Stick geht nicht rein",
     "keine-reste": lambda _: "halbe Datei liegt herum" if [x for w, _, n in os.walk("/Volumes/STICK/Vom iPhone") for x in n if x.endswith(".umzug")] else "ok",
     "kabel-holen": lambda _: kabel_holen(),
+    "windows-holen": lambda _: windows_holen(),
     "browser": browser,
     "riesig-stick": lambda _: riesig("/Volumes/STICK"),
     "riesig-kabel": lambda _: (kabel_holen(), riesig(U + "/mac"))[1],
@@ -120,7 +125,7 @@ def wache():
                 open(f"{U}/{name}.halb", "w").write(antwort); os.rename(f"{U}/{name}.halb", f"{U}/{name}.antwort")
         time.sleep(0.15)
 threading.Thread(target=wache, daemon=True).start()
-kabel.starten(U + "/mux")
+kabel.starten(U + "/mux"); kabel.starten(27099)
 
 # --- Fotos aller Seiten mit Beispielinhalt
 def aufnehmen(vorsatz, seiten):
@@ -157,6 +162,7 @@ test("test3StickWeg"); stick_leeren()
 test("test4Abbrechen"); stick_leeren()
 test("test5StickZuKlein")
 test("test6Kabel")
+test("test6Windows")
 test("test7Browser")
 test("test8Auswahlfenster")
 

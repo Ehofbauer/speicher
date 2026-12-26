@@ -190,6 +190,19 @@ final class BedienungTests: XCTestCase {
         tipp("Am iPhone behalten")
     }
 
+    /// Derselbe Ablauf mit dem Kern des Windows-Programms.
+    func test6Windows() {
+        start()
+        tipp("Alle ansehen", warten: 30)
+        tipp("Alle auswählen")
+        tipp("Rüberspielen")
+        tipp("Auf den Computer")
+        siehtText("Jetzt am Computer")
+        mac("windows-holen", warten: 120)
+        siehtText("Alles drüben", warten: 20)
+        tipp("Am iPhone behalten")
+    }
+
     func test7Browser() {
         start()
         tipp("Alle ansehen", warten: 30)

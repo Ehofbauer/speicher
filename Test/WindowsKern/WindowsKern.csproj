@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Der Kern des Windows-Programms ohne Fenster, damit er auch am Mac gegen die echte App getestet werden kann. -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>LatestMajor</RollForward><UseAppHost>false</UseAppHost></PropertyGroup>
+  <ItemGroup><Compile Include="../../UmzugWindows/Kern.cs" /></ItemGroup>
+</Project>

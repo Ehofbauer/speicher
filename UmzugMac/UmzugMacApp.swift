@@ -113,7 +113,9 @@ final class Helfer: ObservableObject {
         stopp.wert = false
         let ziel = ziel
         let stopp = stopp
+        let wach = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Holt Dateien vom iPhone")
         Task {
+            defer { ProcessInfo.processInfo.endActivity(wach) }
             for a in offen {
                 if stopp.wert { break }
                 stand[a.n] = .laeuft

@@ -6,3 +6,5 @@ Payload/
 xcuserdata/
 Test/Bedienung/*.xcodeproj
 __pycache__/
+obj/
+bin/

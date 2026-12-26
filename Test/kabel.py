@@ -41,9 +41,16 @@ def bedienen(c, leer):
     except (EOFError, OSError): pass
 
 def starten(ort, leer=lambda: False):
-    if os.path.exists(ort): os.remove(ort)
-    s = socket.socket(socket.AF_UNIX); s.bind(ort); s.listen(16)
+    """Am Mac ist der Dienst eine Datei, unter Windows ein Anschluss (Zahl)."""
+    if isinstance(ort, int): s = socket.create_server(("127.0.0.1", ort))
+    else:
+        if os.path.exists(ort): os.remove(ort)
+        s = socket.socket(socket.AF_UNIX); s.bind(ort)
+    s.listen(16)
     def lauf():
         while True:
             c, _ = s.accept(); threading.Thread(target=bedienen, args=(c, leer), daemon=True).start()
     threading.Thread(target=lauf, daemon=True).start()
+
+if __name__ == "__main__":
+    starten(int(sys.argv[1])); threading.Event().wait()
